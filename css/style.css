@@ -519,9 +519,10 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
 /* цифровые табло */
 .dash-box {
   position: relative;
+  display: flex; align-items: center; gap: 7px;
   background: linear-gradient(180deg, rgba(28, 38, 50, .98) 0%, rgba(9, 14, 20, .99) 44%, rgba(3, 6, 10, 1) 100%);
   border: 1px solid rgba(150, 180, 212, .22); border-radius: 8px;
-  padding: 6px 11px 5px; text-align: center; min-width: 74px;
+  padding: 6px 9px; text-align: center;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, .16),
     inset 0 -2px 4px rgba(0, 0, 0, .9),
@@ -533,7 +534,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
   background: linear-gradient(180deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, 0));
   pointer-events: none;
 }
-.dash-box span { display: block; font-family: var(--font-num); font-size: 7.5px; letter-spacing: 2px; color: #7f95ab; margin-top: 1px; }
+.dash-label { font-family: var(--font-num); font-size: 8px; letter-spacing: 1.4px; color: #cfdbe8; text-transform: uppercase; }
 
 /* тахометр */
 .tachometer {
@@ -546,13 +547,17 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
 .tach-fill { fill: none; stroke: url(#tachFill); stroke-width: 6; stroke-linecap: round; filter: drop-shadow(0 0 6px rgba(95, 227, 255, .5)); }
 .tach-red { fill: none; stroke: #ef3f22; stroke-width: 6; stroke-linecap: butt; filter: drop-shadow(0 0 7px rgba(239, 63, 34, .7)); }
 .tach-zone { fill: none; stroke: #35d07f; stroke-width: 4; stroke-linecap: butt; filter: drop-shadow(0 0 8px rgba(53, 208, 127, .85)); }
-#tach-ticks line { stroke: rgba(226, 238, 250, .30); stroke-width: 1.3; }
-#tach-ticks line.major { stroke: rgba(236, 246, 255, .62); stroke-width: 2; }
-#tach-ticks text { fill: rgba(222, 236, 250, .72); font-family: var(--font-num); font-size: 13px; font-weight: 700; text-anchor: middle; }
-#tach-leds circle { fill: rgba(120, 148, 170, .18); transition: fill .08s linear; }
-#tach-leds circle.on { fill: #35ff9a; filter: drop-shadow(0 0 5px rgba(53, 255, 154, .95)); }
-#tach-leds circle.hot { fill: #ff3b21; filter: drop-shadow(0 0 6px rgba(255, 59, 33, .95)); }
-.tach-unit { fill: rgba(190, 210, 232, .5); font-family: var(--font-num); font-size: 11px; letter-spacing: 1.4px; text-anchor: middle; }
+#tach-ticks line { stroke: rgba(238, 246, 252, .55); stroke-width: 1.1; }
+#tach-ticks line.major { stroke: #f2f7fb; stroke-width: 2.2; }
+#tach-ticks line.red { stroke: #ff4b2b; stroke-width: 1.6; filter: drop-shadow(0 0 3px rgba(255, 60, 30, .8)); }
+#tach-ticks text { fill: #eef6fc; font-family: var(--font-num); font-size: 14px; font-weight: 700; text-anchor: middle; }
+#tach-ticks text.red { fill: #ff8a72; }
+.lamp-housing { filter: drop-shadow(0 0 8px rgba(70, 230, 100, .7)); }
+.tachometer.ready .lamp-housing { filter: drop-shadow(0 0 14px rgba(110, 255, 130, .95)); }
+#tach-leds circle.blue { fill: rgba(70, 120, 165, .45); transition: fill .08s linear; }
+#tach-leds circle.blue.on { fill: #63d3ff; filter: drop-shadow(0 0 6px rgba(90, 210, 255, .95)); }
+#tach-leds circle.blue.hot { fill: #ff5a3c; filter: drop-shadow(0 0 6px rgba(255, 80, 50, .95)); }
+.tach-unit { fill: rgba(224, 236, 248, .72); font-family: var(--font-num); font-size: 11px; letter-spacing: 1.2px; text-anchor: middle; }
 .tach-needle {
   position: absolute; left: 50%; bottom: 50%; margin-left: -1.6px;
   width: 3.2px; height: 33%; border-radius: 2px; transform-origin: 50% 100%;
@@ -561,6 +566,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
   box-shadow: 0 0 10px rgba(255, 80, 40, .85), 0 3px 6px rgba(0, 0, 0, .7);
   transition: transform .05s linear;
 }
+.tachometer.ready .lamp-housing { filter: drop-shadow(0 0 18px rgba(120, 255, 140, 1)) brightness(1.15); }
 .tachometer.overrev { animation: tachAlarm .34s ease-in-out infinite; }
 @keyframes tachAlarm {
   0%, 100% { filter: drop-shadow(0 0 10px rgba(255, 60, 30, .35)); }
@@ -606,9 +612,9 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
   transition: transform .18s cubic-bezier(.34, 1.6, .64, 1), filter .18s;
 }
 .pad-ic--shift {
-  background: linear-gradient(180deg, #cdefff, #4fb6ff 58%, #1f6fd0);
-  clip-path: polygon(50% 0%, 100% 46%, 74% 46%, 74% 100%, 26% 100%, 26% 46%, 0% 46%);
-  filter: drop-shadow(0 0 8px rgba(90, 200, 255, .9));
+  color: #a8e4ff;
+  fill: none;
+  filter: drop-shadow(0 0 8px rgba(90, 200, 255, .95));
 }
 .pad-ic--nos {
   background: radial-gradient(circle at 50% 35%, #ffd9c4, #ff4a22 55%, #a81a06);
@@ -634,7 +640,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
 .pad--nos.pressed .pad-stalk { inset 0 0 0 1px rgba(255, 150, 120, .55); }
 .pad.pressed .pad-ic { transform: translate(-50%, -44%) scale(1.08); }
 .pad--nos.pressed .pad-ic { filter: drop-shadow(0 0 14px rgba(255, 120, 60, 1)); }
-.pad--shift.pressed .pad-ic { filter: drop-shadow(0 0 14px rgba(150, 225, 255, 1)); }
+.pad--shift.pressed .pad-ic { filter: drop-shadow(0 0 16px rgba(170, 235, 255, 1)); color: #e6f9ff; }
 .pad.dead { filter: grayscale(.8) brightness(.62); }
 /* «пора переключать» — пульс стрелки и обода */
 .pad--shift.ready .pad-ic { animation: arrowPulse .46s ease-in-out infinite; }
@@ -655,8 +661,8 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .dash-display { width: 100%; display: grid; place-items: center; }
 .dash-display svg { width: 100%; height: auto; display: block; }
-.dash-speed .dash-display { width: clamp(58px, 10vh, 82px); }
-.dash-gear .dash-display { width: clamp(32px, 5.8vh, 42px); }
+.dash-speed .dash-display { width: clamp(60px, 10.5vh, 78px); }
+.dash-gear .dash-display { width: clamp(28px, 5.2vh, 38px); }
 .seg polygon {
   fill: rgba(150, 180, 205, .065);
   transition: fill .05s linear;

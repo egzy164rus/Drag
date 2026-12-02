@@ -147,56 +147,47 @@
           <i class="dash-screw dash-screw--tl"></i><i class="dash-screw dash-screw--tr"></i>
           <i class="dash-screw dash-screw--bl"></i><i class="dash-screw dash-screw--br"></i>
         <div class="dash-box dash-speed">
+          <span class="dash-label">км/ч</span>
           <div class="dash-display" id="hud-speed-seg"></div>
-          <span>км/ч</span>
           <b class="sr-only" id="hud-speed">0</b>
         </div>
         <div class="tachometer" id="tach">
           <svg class="tach-svg" viewBox="0 0 200 200" aria-hidden="true">
             <defs>
-              <radialGradient id="tachFace" cx="50%" cy="40%" r="64%">
-                <stop offset="0" stop-color="#232f3d" />
-                <stop offset="0.68" stop-color="#111a24" />
-                <stop offset="1" stop-color="#060a10" />
+              <radialGradient id="tachFace" cx="50%" cy="34%" r="72%">
+                <stop offset="0" stop-color="#232628" />
+                <stop offset="0.55" stop-color="#141618" />
+                <stop offset="1" stop-color="#07090a" />
               </radialGradient>
-              <linearGradient id="tachTrack" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stop-color="#16202a" />
-                <stop offset="1" stop-color="#28343f" />
-              </linearGradient>
-              <linearGradient id="tachFill" x1="0" y1="1" x2="1" y2="0">
-                <stop offset="0" stop-color="#1d7fa8" />
-                <stop offset="1" stop-color="#5fe3ff" />
-              </linearGradient>
               <linearGradient id="tachBezel" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stop-color="#5a6a7c" />
-                <stop offset="0.18" stop-color="#2b3743" />
-                <stop offset="0.62" stop-color="#0a0f15" />
-                <stop offset="1" stop-color="#38454f" />
+                <stop offset="0" stop-color="#e8eef3" />
+                <stop offset="0.22" stop-color="#8b949c" />
+                <stop offset="0.62" stop-color="#2b3136" />
+                <stop offset="1" stop-color="#b8c2ca" />
               </linearGradient>
-              <linearGradient id="tachInner" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stop-color="rgba(0,0,0,.85)" />
-                <stop offset="0.5" stop-color="rgba(0,0,0,.15)" />
-                <stop offset="1" stop-color="rgba(0,0,0,.7)" />
-              </linearGradient>
-              <radialGradient id="tachGlass" cx="50%" cy="16%" r="66%">
-                <stop offset="0" stop-color="rgba(255,255,255,.20)" />
-                <stop offset="0.5" stop-color="rgba(255,255,255,.05)" />
+              <radialGradient id="tachGlass" cx="50%" cy="12%" r="70%">
+                <stop offset="0" stop-color="rgba(255,255,255,.16)" />
+                <stop offset="0.55" stop-color="rgba(255,255,255,.03)" />
                 <stop offset="1" stop-color="rgba(255,255,255,0)" />
               </radialGradient>
+              <linearGradient id="lampGreen" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#8dff8a" />
+                <stop offset="0.55" stop-color="#1fbf3a" />
+                <stop offset="1" stop-color="#0a5c1c" />
+              </linearGradient>
             </defs>
-            <circle cx="100" cy="100" r="97.5" fill="none" stroke="url(#tachBezel)" stroke-width="7" />
-            <circle cx="100" cy="100" r="93" fill="url(#tachFace)" />
-            <circle cx="100" cy="100" r="92" fill="none" stroke="url(#tachInner)" stroke-width="4" />
-            <circle cx="100" cy="100" r="100" fill="none" stroke="rgba(0,0,0,.55)" stroke-width="1" />
-            <path class="tach-track" d="M 44.8 155.2 A 78 78 0 1 1 155.2 155.2" pathLength="100" />
-            <path class="tach-red" d="M 44.8 155.2 A 78 78 0 1 1 155.2 155.2" pathLength="100" stroke-dasharray="14 100" stroke-dashoffset="-86" />
-            <path class="tach-fill" id="tach-fill" d="M 44.8 155.2 A 78 78 0 1 1 155.2 155.2" pathLength="100" stroke-dasharray="0 100" />
-            <path class="tach-zone" id="tach-zone" d="M 39.2 160.8 A 86 86 0 1 1 160.8 160.8" pathLength="100" stroke-dasharray="0 100" />
+            <!-- корпус: хромированный обод -->
+            <circle cx="100" cy="100" r="99" fill="none" stroke="url(#tachBezel)" stroke-width="3.4" />
+            <circle cx="100" cy="100" r="96" fill="url(#tachFace)" />
+            <circle cx="100" cy="100" r="95" fill="none" stroke="rgba(0,0,0,.9)" stroke-width="2.5" />
+            <!-- зелёный плафон индикатора переключения (верх-справа) -->
+            <path class="lamp-housing" d="M 149.1 -0.7 A 112 112 0 0 1 210.3 80.6 L 197.5 82.8 A 99 99 0 0 0 143.4 11.0 Z" fill="url(#lampGreen)" opacity=".92" />
+            <path class="lamp-rim" d="M 149.1 -0.7 A 112 112 0 0 1 210.3 80.6 L 197.5 82.8 A 99 99 0 0 0 143.4 11.0 Z" fill="none" stroke="rgba(190,255,200,.55)" stroke-width=".9" />
+            <circle id="shift-lamp" cx="182.7" cy="35.4" r="6.2" fill="#e6ffe0" opacity="0" />
             <g id="tach-ticks"></g>
             <g id="tach-leds"></g>
-            <text class="tach-unit" x="100" y="152">RPM x1000</text>
-            <ellipse cx="100" cy="60" rx="64" ry="40" fill="url(#tachGlass)" />
-            <ellipse cx="76" cy="40" rx="24" ry="10" fill="rgba(255,255,255,.09)" transform="rotate(-20 76 40)" />
+            <text class="tach-unit" x="100" y="126">RPM x1000</text>
+            <ellipse cx="100" cy="52" rx="66" ry="42" fill="url(#tachGlass)" />
           </svg>
           <div class="tach-needle" id="tach-needle"></div>
           <div class="tach-hub"></div>
@@ -204,13 +195,13 @@
 
         <div class="dash-box dash-gear">
           <div class="dash-display" id="hud-gear-seg"></div>
-          <span>GEAR</span>
+          <span class="dash-label">GEAR</span>
           <b class="sr-only" id="hud-gear">N</b>
         </div>
         </div>
 
         <button class="pad pad--shift" id="pad-shift" aria-label="Переключить передачу">
-          <span class="pad-stalk"><i class="pad-ic pad-ic--shift" aria-hidden="true"></i></span>
+          <span class="pad-stalk"><svg class="pad-ic pad-ic--shift" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.4 L21.4 11.6 L17 11.6 L17 21.6 L7 21.6 L7 11.6 L2.6 11.6 Z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round"/></svg></span>
           <span class="pad-tag">SHIFT</span>
         </button>
       </div>

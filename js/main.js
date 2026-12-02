@@ -385,6 +385,7 @@ const raceEls = {
   fill: $('tach-fill'),
   ticks: $('tach-ticks'),
   leds: $('tach-leds'),
+  shiftLamp: $('shift-lamp'),
   speedSeg: $('hud-speed-seg'),
   gearSeg: $('hud-gear-seg'),
   tach: $('tach'),

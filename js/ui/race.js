@@ -67,68 +67,59 @@ export class RaceView {
     if (!g) return;
     g.innerHTML = '';
     const cx = 100, cy = 100;
-    const START = 135, SWEEP = 270;      // как у стрелки: 135°…405°
-    const N = 40;
+    const START = 135, SWEEP = 270;          // как у стрелки: 135°…405°
+    const N = 50;
     for (let i = 0; i <= N; i++) {
       const t = i / N;
       const ang = ((START + SWEEP * t) * Math.PI) / 180;
       const major = i % 5 === 0;
-      const r1 = major ? 60 : 64;
-      const r2 = 71;
+      const red = t > 0.8001;                 // красная зона 8…10
+      const r1 = major ? 78 : 84;
+      const r2 = 92;
       const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
       line.setAttribute('x1', cx + Math.cos(ang) * r1);
       line.setAttribute('y1', cy + Math.sin(ang) * r1);
       line.setAttribute('x2', cx + Math.cos(ang) * r2);
       line.setAttribute('y2', cy + Math.sin(ang) * r2);
-      if (major) line.setAttribute('class', 'major');
+      line.setAttribute('class', red ? 'red' : major ? 'major' : '');
       g.appendChild(line);
 
+      // подписи 1…10 внутри кольца насечек, как в оригинале
       if (major && i > 0) {
-        const rl = 47;
+        const rl = 66;
         const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
         txt.setAttribute('x', cx + Math.cos(ang) * rl);
-        txt.setAttribute('y', cy + Math.sin(ang) * rl + 4.5);
+        txt.setAttribute('y', cy + Math.sin(ang) * rl + 4.6);
         txt.textContent = String(i / 5);
+        if (red) txt.setAttribute('class', 'red');
         g.appendChild(txt);
       }
     }
 
-    // 5 лампочек переключения по дуге сверху — как на драг-табло
-    const lg = this.els.leds;
-    if (lg) {
-      lg.innerHTML = '';
-      this.leds = [];
-      for (let i = 0; i < 5; i++) {
-        const ang = ((-142 + i * 26) * Math.PI) / 180;
-        const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-        c.setAttribute('cx', cx + Math.cos(ang) * 35);
-        c.setAttribute('cy', cy + Math.sin(ang) * 35);
-        c.setAttribute('r', 5.4);
-        lg.appendChild(c);
-        this.leds.push(c);
-      }
-    }
+    // отдельные точки-индикаторы компактной панели не нужны:
+    // работают лампа в плафоне и пульсация лапки SHIFT
   }
 
   /** Лампочки подсказывают момент переключения: подход — зелёные, зона — все, перекрут — красные. */
   setShiftLights(rpmNorm, zone) {
-    if (!this.leds) return;
+    const lamp = this.els.shiftLamp;
     const zs = zone?.start ?? 0.72;
     const ze = zone?.end ?? 0.9;
-    let lit;
-    let hot = false;
-    if (rpmNorm > ze) {
-      lit = this.leds.length;
-      hot = true;
-    } else if (rpmNorm >= zs) {
-      lit = this.leds.length;
-    } else {
-      const f = (rpmNorm - (zs - 0.34)) / 0.34;
-      lit = Math.max(0, Math.min(this.leds.length, Math.round(f * this.leds.length)));
+    const inZone = rpmNorm >= zs && rpmNorm <= ze;
+    const over = rpmNorm > ze;
+    // зелёная лампа в плафоне вспыхивает в окне переключения
+    if (lamp) {
+      lamp.setAttribute('opacity', inZone ? '1' : '0');
+      lamp.style.filter = inZone ? 'drop-shadow(0 0 10px rgba(150,255,140,1))' : 'none';
     }
-    this.leds.forEach((c, i) => {
-      c.setAttribute('class', i < lit ? (hot ? 'hot' : 'on') : '');
-    });
+    // синие точки: 1 — обороты растут, 2 — окно, 3 — перекрут
+    if (this.leds) {
+      const lit = over ? 3 : inZone ? 2 : rpmNorm > (zs - 0.3) ? 1 : 0;
+      this.leds.forEach((c, i) => {
+        const on = i < lit;
+        c.setAttribute('class', on ? (over ? 'blue hot' : 'blue on') : 'blue');
+      });
+    }
   }
 
   /** Фоновые слои (небо, звёзды, два плана города) — пересобираются при ресайзе. */
@@ -385,6 +376,7 @@ export class RaceView {
     if (this.els.distRival) this.els.distRival.style.left = '0%';
     this.els.tach?.classList.remove('overrev');
     this.els.shiftPad?.classList.remove('ready');
+    this.els.tach?.classList.remove('ready');
     if (this.els.time) this.els.time.textContent = '0.00';
     this.setNitro(1);
     this.els.nitroPad?.classList.remove('dead');
@@ -398,7 +390,9 @@ export class RaceView {
     this.setFill(p.rpmNorm);
     this.setShiftLights(p.rpmNorm, z);
     this.els.tach?.classList.toggle('overrev', p.rpmNorm >= z.end - 0.005);
-    this.els.shiftPad?.classList.toggle('ready', p.rpmNorm >= z.start && p.rpmNorm <= z.end);
+    const inZone = p.rpmNorm >= z.start && p.rpmNorm <= z.end;
+    this.els.shiftPad?.classList.toggle('ready', inZone);
+    this.els.tach?.classList.toggle('ready', inZone);
     this.setReadouts(Math.round(p.speedKmh), String(p.gear + 1));
     this.els.dist.style.width = `${Math.min(100, (p.x / this.distance) * 100)}%`;
     if (this.els.time) this.els.time.textContent = (p.finishTime ?? p.t).toFixed(2);
@@ -417,11 +411,13 @@ export class RaceView {
   }
 
   setZone(start, end) {
+    if (!this.els.zone) return;
     this.els.zone.setAttribute('stroke-dasharray', `${(end - start) * 100} 100`);
     this.els.zone.setAttribute('stroke-dashoffset', `${-start * 100}`);
   }
 
   setFill(t) {
+    if (!this.els.fill) return;
     this.els.fill.setAttribute('stroke-dasharray', `${Math.max(0, Math.min(1, t)) * 100} 100`);
   }
 
@@ -468,10 +464,10 @@ export class RaceView {
     const horizon = this.horizon;
     const isLand = W > H;
     // глубина дороги: в ландшафте — половина кадра, в портрете ограничена шириной
-    const roadDepth = isLand ? H * 0.48 : Math.min(H * 0.34, W * 0.82);
+    const roadDepth = isLand ? H * 0.41 : Math.min(H * 0.34, W * 0.82);
     const k = roadDepth / (H * 0.48);   // масштаб декораций (в ландшафте = 1)
     // в портрете нижняя треть занята кнопками — дорогу поднимаем над ними
-    const roadBottom = isLand ? H : H * 0.84;
+    const roadBottom = isLand ? H * 0.87 : H * 0.84;
     const roadTop = roadBottom - roadDepth;      // дальний край асфальта
     const laneDiv = roadTop + roadDepth * 0.47;  // разделитель полос
     const nearBase = roadBottom - roadDepth * 0.11; // пятно контакта своей машины
