@@ -154,42 +154,43 @@
         <div class="tachometer" id="tach">
           <svg class="tach-svg" viewBox="0 0 200 200" aria-hidden="true">
             <defs>
-              <radialGradient id="tachFace" cx="50%" cy="34%" r="72%">
-                <stop offset="0" stop-color="#232628" />
-                <stop offset="0.55" stop-color="#141618" />
-                <stop offset="1" stop-color="#07090a" />
+              <radialGradient id="tachFace" cx="50%" cy="28%" r="78%">
+                <stop offset="0" stop-color="#33383c" />
+                <stop offset="0.52" stop-color="#171a1c" />
+                <stop offset="1" stop-color="#050708" />
               </radialGradient>
-              <linearGradient id="tachBezel" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stop-color="#e8eef3" />
-                <stop offset="0.22" stop-color="#8b949c" />
-                <stop offset="0.62" stop-color="#2b3136" />
-                <stop offset="1" stop-color="#b8c2ca" />
+              <linearGradient id="tachBezel" x1="0.18" y1="0" x2="0.72" y2="1">
+                <stop offset="0" stop-color="#ffffff" />
+                <stop offset="0.14" stop-color="#c6d0d7" />
+                <stop offset="0.4" stop-color="#5c6871" />
+                <stop offset="0.62" stop-color="#242c33" />
+                <stop offset="0.84" stop-color="#a7b3bc" />
+                <stop offset="1" stop-color="#eaf1f6" />
               </linearGradient>
-              <radialGradient id="tachGlass" cx="50%" cy="12%" r="70%">
+              <radialGradient id="tachGlass" cx="50%" cy="6%" r="74%">
                 <stop offset="0" stop-color="rgba(255,255,255,.16)" />
-                <stop offset="0.55" stop-color="rgba(255,255,255,.03)" />
+                <stop offset="0.62" stop-color="rgba(255,255,255,.02)" />
                 <stop offset="1" stop-color="rgba(255,255,255,0)" />
               </radialGradient>
               <linearGradient id="lampGreen" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stop-color="#8dff8a" />
-                <stop offset="0.55" stop-color="#1fbf3a" />
+                <stop offset="0" stop-color="#9dff92" />
+                <stop offset="0.55" stop-color="#23c93f" />
                 <stop offset="1" stop-color="#0a5c1c" />
               </linearGradient>
             </defs>
-            <!-- корпус: хромированный обод -->
-            <circle cx="100" cy="100" r="99" fill="none" stroke="url(#tachBezel)" stroke-width="3.4" />
-            <circle cx="100" cy="100" r="96" fill="url(#tachFace)" />
-            <circle cx="100" cy="100" r="95" fill="none" stroke="rgba(0,0,0,.9)" stroke-width="2.5" />
-            <!-- зелёный плафон индикатора переключения (верх-справа) -->
+            <circle cx="100" cy="100" r="98.4" fill="none" stroke="url(#tachBezel)" stroke-width="5.6" />
+            <circle cx="100" cy="100" r="95.4" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="1.1" />
+            <circle cx="100" cy="100" r="94" fill="url(#tachFace)" />
+            <circle cx="100" cy="100" r="93" fill="none" stroke="rgba(0,0,0,.85)" stroke-width="2.4" />
+            <g id="tach-ticks"></g>
+            <text class="tach-unit" x="100" y="79">RPM x1000</text>
+            <ellipse cx="100" cy="44" rx="72" ry="40" fill="url(#tachGlass)" />
             <path class="lamp-housing" d="M 149.1 -0.7 A 112 112 0 0 1 210.3 80.6 L 197.5 82.8 A 99 99 0 0 0 143.4 11.0 Z" fill="url(#lampGreen)" opacity=".92" />
             <path class="lamp-rim" d="M 149.1 -0.7 A 112 112 0 0 1 210.3 80.6 L 197.5 82.8 A 99 99 0 0 0 143.4 11.0 Z" fill="none" stroke="rgba(190,255,200,.55)" stroke-width=".9" />
             <circle id="shift-lamp" cx="182.7" cy="35.4" r="6.2" fill="#e6ffe0" opacity="0" />
-            <g id="tach-ticks"></g>
-            <g id="tach-leds"></g>
-            <text class="tach-unit" x="100" y="126">RPM x1000</text>
-            <ellipse cx="100" cy="52" rx="66" ry="42" fill="url(#tachGlass)" />
           </svg>
           <div class="tach-needle" id="tach-needle"></div>
+          <div class="tach-leds" id="tach-leds"><i></i><i></i><i></i><i></i></div>
           <div class="tach-hub"></div>
         </div>
 

@@ -481,36 +481,37 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
   pointer-events: none;
 }
 .dash-plate {
-  position: relative; display: flex; align-items: center;
-  gap: clamp(4px, 1.2vh, 10px);
-  padding: 6px 14px 4px;
-  border-radius: 18px 18px 3px 3px;
-  background:
-    linear-gradient(180deg, rgba(52, 62, 74, .97) 0%, rgba(22, 30, 38, .98) 10%, rgba(10, 15, 21, .985) 48%, rgba(5, 8, 12, .99) 100%);
+  position: relative; z-index: 1; display: flex; align-items: center;
+  gap: clamp(6px, 1.7vh, 15px);
+  padding: 4px 16px 11px;
+  border-radius: 20px 20px 4px 4px;
+  background: linear-gradient(180deg, #ccd3d9 0%, #b0b8bf 8%, #939ba2 30%, #7a8289 58%, #666e75 82%, #4f565c 100%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, .22),
-    inset 0 -6px 12px rgba(0, 0, 0, .95),
-    inset 2px 0 0 rgba(255, 255, 255, .05),
-    inset -2px 0 0 rgba(0, 0, 0, .55),
-    0 0 0 1px rgba(120, 150, 180, .2);
+    inset 0 1px 0 rgba(255, 255, 255, .95),
+    inset 0 -11px 20px rgba(38, 44, 50, .5),
+    inset 1px 0 0 rgba(255, 255, 255, .45),
+    inset -1px 0 0 rgba(0, 0, 0, .2),
+    0 -8px 24px rgba(0, 0, 0, .45),
+    0 0 0 1px rgba(18, 24, 30, .55);
 }
-/* верхняя грань панели: узкая световая полоса + отражение */
+/* хромированная кромка сверху */
 .dash-plate::before {
-  content: ''; position: absolute; left: 6%; right: 6%; top: 1px; height: 2px; border-radius: 2px;
-  background: linear-gradient(90deg, transparent, rgba(120, 220, 255, .55) 30%, rgba(190, 240, 255, .8) 50%, rgba(120, 220, 255, .55) 70%, transparent);
-  filter: drop-shadow(0 0 6px rgba(90, 210, 255, .55));
+  content: ''; position: absolute; z-index: 0; left: 2%; right: 2%; top: 1px; height: 2.5px; border-radius: 3px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .95) 22%, rgba(255, 255, 255, .5) 50%, rgba(255, 255, 255, .95) 78%, rgba(255, 255, 255, 0));
 }
+/* мягкий блик по верхней трети */
 .dash-plate::after {
-  content: ''; position: absolute; inset: 3px 3px 40% 3px; border-radius: 14px 14px 40% 40%;
-  background: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, 0));
+  content: ''; position: absolute; z-index: 0; inset: 0 0 52% 0; border-radius: 20px 20px 48% 48%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0));
   pointer-events: none;
 }
 /* винты по углам панели */
 .dash-screw {
   position: absolute; width: 6px; height: 6px; border-radius: 50%;
-  background: radial-gradient(circle at 34% 28%, #7d8b9a, #2a333d 62%, #10161c);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12), 0 1px 2px rgba(0, 0, 0, .9);
+  background: radial-gradient(circle at 34% 28%, #c6cfd6, #78828a 52%, #2b3238);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .55), 0 1px 2px rgba(0, 0, 0, .55);
 }
+.dash-screw { z-index: 2; }
 .dash-screw--tl { left: 6px; top: 6px; }
 .dash-screw--tr { right: 6px; top: 6px; }
 .dash-screw--bl { left: 6px; bottom: 6px; }
@@ -520,7 +521,10 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
 .dash-box {
   position: relative;
   display: flex; align-items: center; gap: 7px;
-  background: linear-gradient(180deg, rgba(28, 38, 50, .98) 0%, rgba(9, 14, 20, .99) 44%, rgba(3, 6, 10, 1) 100%);
+  background: linear-gradient(180deg, #2b3238 0%, #0e1317 46%, #04070a 100%);
+  border-radius: 5px;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, .95), inset 0 -1px 0 rgba(255, 255, 255, .12),
+              0 1px 0 rgba(255, 255, 255, .55), 0 0 0 1px rgba(16, 22, 28, .6);
   border: 1px solid rgba(150, 180, 212, .22); border-radius: 8px;
   padding: 6px 9px; text-align: center;
   box-shadow:
@@ -534,49 +538,77 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
   background: linear-gradient(180deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, 0));
   pointer-events: none;
 }
-.dash-label { font-family: var(--font-num); font-size: 8px; letter-spacing: 1.4px; color: #cfdbe8; text-transform: uppercase; }
+.dash-label { font-family: var(--font-num); font-size: 9px; letter-spacing: 1.5px; color: #cdd9e4; text-transform: uppercase; text-shadow: 0 1px 2px rgba(0,0,0,.9); }
 
 /* тахометр */
 .tachometer {
-  position: relative; width: clamp(94px, 22vh, 164px); aspect-ratio: 1 / 1;
-  margin-bottom: -4px;
-  filter: drop-shadow(0 10px 22px rgba(0, 0, 0, .8));
+  position: relative; z-index: 2;
+  width: clamp(96px, 26vh, 142px); aspect-ratio: 1 / 1;
+  margin-top: -16px; margin-bottom: 4px;
+  filter: drop-shadow(0 12px 26px rgba(0, 0, 0, .55));
 }
-.tach-svg { width: 100%; height: 100%; display: block; overflow: visible; }
+/* бинакль — тёмный кожух, из которого торчит циферблат */
+.tachometer::before {
+  content: ''; position: absolute; inset: -7%; border-radius: 50%; z-index: 0;
+  background: radial-gradient(circle at 50% 26%, #2b3136 0%, #14181b 46%, #05070a 78%, #010203 100%);
+  box-shadow: inset 0 3px 5px rgba(255, 255, 255, .16), inset 0 -6px 12px rgba(0, 0, 0, .9),
+              0 6px 14px rgba(0, 0, 0, .6);
+}
+.tach-svg { position: relative; z-index: 2; width: 100%; height: 100%; display: block; overflow: visible; }
 .tach-track { fill: none; stroke: url(#tachTrack); stroke-width: 6; stroke-linecap: round; }
 .tach-fill { fill: none; stroke: url(#tachFill); stroke-width: 6; stroke-linecap: round; filter: drop-shadow(0 0 6px rgba(95, 227, 255, .5)); }
 .tach-red { fill: none; stroke: #ef3f22; stroke-width: 6; stroke-linecap: butt; filter: drop-shadow(0 0 7px rgba(239, 63, 34, .7)); }
 .tach-zone { fill: none; stroke: #35d07f; stroke-width: 4; stroke-linecap: butt; filter: drop-shadow(0 0 8px rgba(53, 208, 127, .85)); }
-#tach-ticks line { stroke: rgba(238, 246, 252, .55); stroke-width: 1.1; }
-#tach-ticks line.major { stroke: #f2f7fb; stroke-width: 2.2; }
-#tach-ticks line.red { stroke: #ff4b2b; stroke-width: 1.6; filter: drop-shadow(0 0 3px rgba(255, 60, 30, .8)); }
-#tach-ticks text { fill: #eef6fc; font-family: var(--font-num); font-size: 14px; font-weight: 700; text-anchor: middle; }
-#tach-ticks text.red { fill: #ff8a72; }
+#tach-ticks line { stroke: rgba(240, 247, 252, .72); stroke-width: .95; }
+#tach-ticks line.major { stroke: #ffffff; stroke-width: 2.1; }
+#tach-ticks line.red { stroke: #ff3a24; stroke-width: 1.5; filter: drop-shadow(0 0 3px rgba(255, 55, 25, .9)); }
+#tach-ticks line.red.major { stroke-width: 2.4; }
+#tach-ticks text { fill: #f4f8fb; font-family: var(--font-num); font-size: 17px; font-weight: 700; text-anchor: middle; }
+#tach-ticks text.red { fill: #ffa08c; }
 .lamp-housing { filter: drop-shadow(0 0 8px rgba(70, 230, 100, .7)); }
 .tachometer.ready .lamp-housing { filter: drop-shadow(0 0 14px rgba(110, 255, 130, .95)); }
 #tach-leds circle.blue { fill: rgba(70, 120, 165, .45); transition: fill .08s linear; }
 #tach-leds circle.blue.on { fill: #63d3ff; filter: drop-shadow(0 0 6px rgba(90, 210, 255, .95)); }
 #tach-leds circle.blue.hot { fill: #ff5a3c; filter: drop-shadow(0 0 6px rgba(255, 80, 50, .95)); }
-.tach-unit { fill: rgba(224, 236, 248, .72); font-family: var(--font-num); font-size: 11px; letter-spacing: 1.2px; text-anchor: middle; }
+.tach-unit { fill: rgba(226, 238, 248, .8); font-family: var(--font-num); font-size: 9.5px; letter-spacing: 1.1px; text-anchor: middle; }
 .tach-needle {
-  position: absolute; left: 50%; bottom: 50%; margin-left: -1.6px;
-  width: 3.2px; height: 33%; border-radius: 2px; transform-origin: 50% 100%;
-  transform: rotate(-135deg);
-  background: linear-gradient(180deg, #ff7a52, #ee2f10 55%, #8d1405);
-  box-shadow: 0 0 10px rgba(255, 80, 40, .85), 0 3px 6px rgba(0, 0, 0, .7);
+  position: absolute; left: 50%; bottom: 50%; z-index: 3;
+  margin-left: -1.3px; width: 2.6px; height: 40%; border-radius: 2px;
+  transform-origin: 50% 100%; transform: rotate(-135deg);
+  background: linear-gradient(180deg, #ff9a7a 0%, #ff3b1c 30%, #e0210a 78%, #8d1405 100%);
+  box-shadow: 0 0 8px rgba(255, 70, 35, .9), 0 0 18px rgba(255, 60, 25, .45);
   transition: transform .05s linear;
 }
+/* колонка синих индикаторов справа от обода */
+.tach-leds {
+  position: absolute; z-index: 4; left: 101%; top: 47%;
+  display: flex; flex-direction: column; gap: 3px; pointer-events: none;
+}
+.tach-leds i {
+  width: 5px; height: 5px; border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, #2a4a63, #0d1a24 70%);
+  box-shadow: inset 0 0 2px rgba(0, 0, 0, .9), 0 0 0 1px rgba(0, 0, 0, .55);
+  transition: background .08s linear, box-shadow .08s linear;
+}
+.tach-leds i.on { background: radial-gradient(circle at 38% 32%, #d8f4ff, #3fb6f0 62%, #0d5f92); box-shadow: 0 0 7px rgba(90, 210, 255, .95), 0 0 0 1px rgba(0, 0, 0, .5); }
+.tach-leds i.hot { background: radial-gradient(circle at 38% 32%, #ffd6c8, #ff5a3c 62%, #8f1d0c); box-shadow: 0 0 7px rgba(255, 90, 60, .95), 0 0 0 1px rgba(0, 0, 0, .5); }
 .tachometer.ready .lamp-housing { filter: drop-shadow(0 0 18px rgba(120, 255, 140, 1)) brightness(1.15); }
 .tachometer.overrev { animation: tachAlarm .34s ease-in-out infinite; }
 @keyframes tachAlarm {
   0%, 100% { filter: drop-shadow(0 0 10px rgba(255, 60, 30, .35)); }
   50% { filter: drop-shadow(0 0 22px rgba(255, 60, 30, .85)); }
 }
-.tach-hub {
-  position: absolute; left: 50%; top: 50%; width: 15%; aspect-ratio: 1;
+.tach-hub::after {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 34%; aspect-ratio: 1;
   transform: translate(-50%, -50%); border-radius: 50%;
-  background: radial-gradient(circle at 38% 32%, #6d7c8c, #232f3a 62%, #10171e);
-  border: 1px solid rgba(180, 200, 220, .35); box-shadow: 0 2px 8px rgba(0, 0, 0, .8);
+  background: radial-gradient(circle at 40% 35%, #ff8a6a, #d21f08 70%, #6d0d02);
+  box-shadow: 0 0 6px rgba(255, 70, 35, .9);
+}
+.tach-hub {
+  position: absolute; z-index: 5; left: 50%; top: 50%; width: 13%; aspect-ratio: 1;
+  transform: translate(-50%, -50%); border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, #98a4ae, #39434c 58%, #12181e);
+  border: 1px solid rgba(200, 216, 230, .4); box-shadow: 0 2px 8px rgba(0, 0, 0, .8);
 }
 
 /* ---------- лапки-стики по бокам панели (как на руле) ---------- */
@@ -617,16 +649,16 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
   filter: drop-shadow(0 0 8px rgba(90, 200, 255, .95));
 }
 .pad-ic--nos {
-  background: radial-gradient(circle at 50% 35%, #ffd9c4, #ff4a22 55%, #a81a06);
+  background: radial-gradient(circle at 50% 35%, #e7f9ff, #4fc8ff 55%, #0b5f96);
   clip-path: polygon(52% 0%, 30% 46%, 50% 46%, 40% 100%, 74% 44%, 52% 44%, 66% 0%);
-  filter: drop-shadow(0 0 8px rgba(255, 90, 40, .9));
+  filter: drop-shadow(0 0 9px rgba(110, 215, 255, .95));
 }
 .pad-tag {
   position: absolute; left: 0; right: 0; bottom: -2px;
   text-align: center; font-family: var(--font-num); font-size: 9px; letter-spacing: 2px;
   color: #93a8bd; text-shadow: 0 1px 0 #000;
 }
-.pad--nos .pad-tag { color: #ffb9a4; }
+.pad--nos .pad-tag { color: #a8ddf7; }
 .pad-tag sub { font-size: .66em; }
 /* нажатие: лапка уходит вниз и вглубь */
 .pad.pressed .pad-stalk {
@@ -639,7 +671,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
 }
 .pad--nos.pressed .pad-stalk { inset 0 0 0 1px rgba(255, 150, 120, .55); }
 .pad.pressed .pad-ic { transform: translate(-50%, -44%) scale(1.08); }
-.pad--nos.pressed .pad-ic { filter: drop-shadow(0 0 14px rgba(255, 120, 60, 1)); }
+.pad--nos.pressed .pad-ic { filter: drop-shadow(0 0 14px rgba(140, 225, 255, 1)); }
 .pad--shift.pressed .pad-ic { filter: drop-shadow(0 0 16px rgba(170, 235, 255, 1)); color: #e6f9ff; }
 .pad.dead { filter: grayscale(.8) brightness(.62); }
 /* «пора переключать» — пульс стрелки и обода */
@@ -661,14 +693,14 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .dash-display { width: 100%; display: grid; place-items: center; }
 .dash-display svg { width: 100%; height: auto; display: block; }
-.dash-speed .dash-display { width: clamp(60px, 10.5vh, 78px); }
-.dash-gear .dash-display { width: clamp(28px, 5.2vh, 38px); }
+.dash-speed .dash-display { width: clamp(66px, 12.5vh, 96px); }
+.dash-gear .dash-display { width: clamp(30px, 6.4vh, 44px); }
 .seg polygon {
   fill: rgba(150, 180, 205, .065);
   transition: fill .05s linear;
 }
-.dash-speed .seg polygon.on { fill: #7ef2ff; filter: drop-shadow(0 0 5px rgba(90, 225, 255, .95)); }
-.dash-gear .seg polygon.on { fill: #ffcf8a; filter: drop-shadow(0 0 5px rgba(255, 170, 80, .95)); }
+.dash-speed .seg polygon.on { fill: #f2f9ff; filter: drop-shadow(0 0 5px rgba(180, 225, 255, .95)); }
+.dash-gear .seg polygon.on { fill: #f2f9ff; filter: drop-shadow(0 0 5px rgba(180, 225, 255, .9)); }
 
 .race-flash {
   position: absolute; left: 0; right: 0; top: 30%;

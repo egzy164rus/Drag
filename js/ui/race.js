@@ -66,58 +66,49 @@ export class RaceView {
     const g = this.els.ticks;
     if (!g) return;
     g.innerHTML = '';
-    const cx = 100, cy = 100;
-    const START = 135, SWEEP = 270;          // как у стрелки: 135°…405°
-    const N = 50;
-    for (let i = 0; i <= N; i++) {
-      const t = i / N;
-      const ang = ((START + SWEEP * t) * Math.PI) / 180;
-      const major = i % 5 === 0;
-      const red = t > 0.8001;                 // красная зона 8…10
-      const r1 = major ? 78 : 84;
-      const r2 = 92;
-      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-      line.setAttribute('x1', cx + Math.cos(ang) * r1);
-      line.setAttribute('y1', cy + Math.sin(ang) * r1);
-      line.setAttribute('x2', cx + Math.cos(ang) * r2);
-      line.setAttribute('y2', cy + Math.sin(ang) * r2);
-      line.setAttribute('class', red ? 'red' : major ? 'major' : '');
-      g.appendChild(line);
-
-      // подписи 1…10 внутри кольца насечек, как в оригинале
-      if (major && i > 0) {
-        const rl = 66;
-        const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-        txt.setAttribute('x', cx + Math.cos(ang) * rl);
-        txt.setAttribute('y', cy + Math.sin(ang) * rl + 4.6);
-        txt.textContent = String(i / 5);
+    const SVGNS = 'http://www.w3.org/2000/svg';
+    const cx = 100, cy = 100, START = 135, SWEEP = 270;
+    const STEPS = 64;              // восемь интервалов 0…8 по восемь делений
+    for (let i = 0; i <= STEPS; i++) {
+      const t = i / STEPS;
+      const ang = (START + SWEEP * t) * Math.PI / 180;
+      const major = i % 8 === 0;
+      const red = t > 0.8749;
+      const r1 = major ? 75 : 82;
+      const r2 = 91;
+      const ln = document.createElementNS(SVGNS, 'line');
+      ln.setAttribute('x1', cx + Math.cos(ang) * r1);
+      ln.setAttribute('y1', cy + Math.sin(ang) * r1);
+      ln.setAttribute('x2', cx + Math.cos(ang) * r2);
+      ln.setAttribute('y2', cy + Math.sin(ang) * r2);
+      ln.setAttribute('class', `${major ? 'major' : ''}${red ? ' red' : ''}`.trim());
+      g.appendChild(ln);
+      if (major) {
+        const txt = document.createElementNS(SVGNS, 'text');
+        txt.setAttribute('x', cx + Math.cos(ang) * 61);
+        txt.setAttribute('y', cy + Math.sin(ang) * 61 + 6);
+        txt.textContent = String(i / 8);
         if (red) txt.setAttribute('class', 'red');
         g.appendChild(txt);
       }
     }
-
-    // отдельные точки-индикаторы компактной панели не нужны:
-    // работают лампа в плафоне и пульсация лапки SHIFT
+    this.leds = [...document.querySelectorAll('#tach-leds i')];
   }
 
   /** Лампочки подсказывают момент переключения: подход — зелёные, зона — все, перекрут — красные. */
   setShiftLights(rpmNorm, zone) {
+    const z = zone || { start: 0.82, end: 0.97 };
+    const span = Math.max(0.02, z.end - z.start);
+    const inZone = rpmNorm >= z.start && rpmNorm <= z.end;
     const lamp = this.els.shiftLamp;
-    const zs = zone?.start ?? 0.72;
-    const ze = zone?.end ?? 0.9;
-    const inZone = rpmNorm >= zs && rpmNorm <= ze;
-    const over = rpmNorm > ze;
-    // зелёная лампа в плафоне вспыхивает в окне переключения
-    if (lamp) {
-      lamp.setAttribute('opacity', inZone ? '1' : '0');
-      lamp.style.filter = inZone ? 'drop-shadow(0 0 10px rgba(150,255,140,1))' : 'none';
-    }
-    // синие точки: 1 — обороты растут, 2 — окно, 3 — перекрут
+    if (lamp) lamp.setAttribute('opacity', inZone ? Math.min(1, 0.55 + 0.45 * (rpmNorm - z.start) / span).toFixed(2) : '0');
+    this.els.tach?.classList.toggle('ready', inZone);
+    this.els.shiftPad?.classList.toggle('ready', inZone);
     if (this.leds) {
-      const lit = over ? 3 : inZone ? 2 : rpmNorm > (zs - 0.3) ? 1 : 0;
+      const lit = rpmNorm > z.end ? 4 : inZone ? 3 : rpmNorm > z.start - 0.34 ? 1 + Math.floor(((rpmNorm - z.start + 0.34) / 0.34) * 2) : 0;
       this.leds.forEach((c, i) => {
-        const on = i < lit;
-        c.setAttribute('class', on ? (over ? 'blue hot' : 'blue on') : 'blue');
+        c.classList.toggle('on', i < lit);
+        c.classList.toggle('hot', i < lit && rpmNorm > z.end);
       });
     }
   }
