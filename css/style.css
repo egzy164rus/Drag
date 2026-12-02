@@ -1387,6 +1387,23 @@ input, textarea, [contenteditable] {
   .garage-grid { display: grid; grid-template-columns: 1.22fr 1fr; gap: 11px; flex: 1; min-height: 0; }
 }
 @media (orientation: portrait) {
-  .garage-grid { flex: none; }
-  .hero .car-stage { height: clamp(140px, 26vh, 220px); flex: none; }
+  .garage-grid { flex: none; display: flex; flex-direction: column; }
+  .hero { min-height: clamp(230px, 34vh, 330px); }
+  .hero .car-wrap { inset: 4% 4% 34% 8%; }
+  .hero-head { bottom: 96px; }
+  .hero .stat-list { grid-template-columns: 1fr 1fr; }
+  .shop-panel { min-height: 340px; }
 }
+
+/* плашка «трасса · соперник» под полосой прогресса */
+.hud-rival {
+  position: absolute; top: calc(env(safe-area-inset-top) + 14px); left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 7px; padding: 4px 12px; border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .12); background: rgba(6, 10, 16, .55);
+  backdrop-filter: blur(8px); pointer-events: none;
+  font-family: var(--font-num); font-size: 9px; letter-spacing: 1.4px; text-transform: uppercase; color: #9fb0c4;
+  white-space: nowrap; max-width: 60vw; overflow: hidden; text-overflow: ellipsis;
+}
+.hud-rival i { width: 5px; height: 5px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 8px var(--amber); flex: none; }
+.hud-rival span { overflow: hidden; text-overflow: ellipsis; }
+@media (orientation: portrait) { .hud-rival { top: calc(env(safe-area-inset-top) + 8px); font-size: 8.5px; } }

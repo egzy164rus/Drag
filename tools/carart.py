@@ -1,4 +1,4 @@
-"""Вырезка и сжатие рендеров по конкретной машине: assets_raw/hero-<id>.png → assets/cars/hero-<id>.webp
+"""Вырезка и сжатие рендеров по конкретной машине: assets_raw/<view>-<id>.png → assets/cars/<view>-<id>.webp
 
 Отличие от cutout.py: имя файла — идентификатор машины из data/cars.js, ширина 760 px,
 результат сразу WebP. Скрипт идемпотентный: уже готовые файлы пропускает, если не передан --force.
@@ -82,8 +82,10 @@ if __name__ == '__main__':
     dst_dir = os.path.join(root, 'assets', 'cars')
     os.makedirs(dst_dir, exist_ok=True)
 
-    views = [v for v in ('hero', 'side') if glob.glob(os.path.join(src_dir, f'{v}-*.png')) and '--all' in sys.argv]
-    for path in sorted(glob.glob(os.path.join(src_dir, 'hero-*.png'))):
+    sources = []
+    for view in ('hero', 'side'):
+        sources += sorted(glob.glob(os.path.join(src_dir, f'{view}-*.png')))
+    for path in sources:
         name = os.path.basename(path)[:-4]
         dst = os.path.join(dst_dir, f'{name}.webp')
         if os.path.exists(dst) and not force:

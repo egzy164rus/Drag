@@ -515,9 +515,10 @@ function renderGarageStrip() {
       el.className = `gs-car${active ? ' is-active' : ''}`;
       el.style.setProperty('--gs-tier', `var(--t${car.tier})`);
       const art = carImage(car, 'side');
+      const pp = Math.round(10000 / simulateRace(specFor(c, app.career), { distance: 402, launchQuality: 1 }).time);
       el.innerHTML = `
         <span class="gs-thumb"></span>
-        <span class="gs-txt"><b>${car.name}</b><small>Тир ${car.tier}</small></span>`;
+        <span class="gs-txt"><b>${car.name}</b><small>Тир ${car.tier} · PP ${pp}</small></span>`;
       const thumb = el.querySelector('.gs-thumb');
       if (art) { const im = document.createElement('img'); im.src = art.src; im.alt = car.name; im.draggable = false; thumb.appendChild(im); }
       else thumb.innerHTML = carSvg(car.color, car.tier);
@@ -678,6 +679,7 @@ const raceEls = {
   shiftPad: $('pad-shift'),
   downPad: $('pad-down'),
   gap: $('hud-gap'),
+  rival: $('hud-rival'),
   time: $('hud-time'),
   flash: $('race-flash'),
   needle: $('tach-needle'),
@@ -1184,7 +1186,7 @@ function wire() {
 // ============ СТАРТ ============
 registerSW();
 loadArt();                 // классовые спрайты (страховка, если рендера машины нет)
-loadCarArt(CARS);          // студийные рендеры конкретных машин: assets/cars/hero-<id>.webp
+loadCarArt(CARS, ['hero', 'side']);   // рендеры конкретных машин: assets/cars/<view>-<id>.webp
 initRace();
 mountSeg(raceEls.speedSeg, 3);
 mountSeg(raceEls.gearSeg, 2);
