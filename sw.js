@@ -1,5 +1,5 @@
 /* Service worker: офлайн-кеш оболочки приложения. Версию менять при каждом релизе. */
-const VERSION = 'dragproto-v3';
+const VERSION = 'dragproto-dev';   // в CI перезаписывается на SHA коммита (tools/stamp-sw.mjs)
 const ASSETS = [
   './',
   './index.html',

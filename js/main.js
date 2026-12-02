@@ -21,9 +21,43 @@ function registerSW() {
   if (!('serviceWorker' in navigator)) return;
   const https = location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname);
   if (!https) return;
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+
+  const hadController = !!navigator.serviceWorker.controller;
+  let refreshing = false;
+  // новый воркер забрал управление → перезагружаемся один раз, без цикла
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || refreshing) return;
+    refreshing = true;
+    location.reload();
   });
+
+  window.addEventListener('load', async () => {
+    try {
+      const reg = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
+      const check = () => reg.update().catch(() => {});
+      setTimeout(check, 4000);              // проверка обновления после запуска
+      setInterval(check, 30 * 60 * 1000);   // и раз в полчаса
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') check();
+      });
+    } catch { /* офлайн-режим недоступен — не критично */ }
+  });
+
+  showBuildVersion();
+}
+
+/** Показывает версию сборки в подвале загрузочного экрана (файл пишет CI). */
+async function showBuildVersion() {
+  try {
+    const res = await fetch('./version.json', { cache: 'no-store' });
+    if (!res.ok) return;
+    const { commit, builtAt } = await res.json();
+    const foot = document.querySelector('.load-foot');
+    if (!foot || !commit || commit === 'dev') return;
+    const d = new Date(builtAt);
+    const stamp = Number.isNaN(d.getTime()) ? '' : ` · ${d.toLocaleDateString('ru-RU')}`;
+    foot.textContent += ` · сборка ${commit}${stamp}`;
+  } catch { /* локальная разработка без version.json */ }
 }
 
 /** Полный экран + попытка зафиксировать альбомную ориентацию (Android). */

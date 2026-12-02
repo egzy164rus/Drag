@@ -5,7 +5,8 @@
   "type": "module",
   "description": "Прототип drag-рейсинг игры в духе CSR Racing",
   "scripts": {
-    "start": "python3 -m http.server 5173 --bind 0.0.0.0",
-    "test": "node tools/balance.js"
+    "start": "node tools/stamp-sw.mjs dev && python3 -m http.server 5173 --bind 0.0.0.0",
+    "test": "node tools/balance.js",
+    "stamp": "node tools/stamp-sw.mjs"
   }
 }
