@@ -810,11 +810,13 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
   margin: 2px 0 0; font-size: 10.5px; line-height: 1.4; flex: none; overflow: hidden;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
 }
-.dlr-buy { display: flex; align-items: center; gap: 10px; margin-top: auto; padding-top: 6px; }
+.dlr-buy { display: flex; align-items: center; gap: 8px; margin-top: auto; padding-top: 6px; flex-wrap: wrap; }
 .dlr-price { display: flex; flex-direction: column; min-width: 88px; }
 .dlr-price span { font-size: 9px; letter-spacing: 1.6px; text-transform: uppercase; color: var(--txt-mute); }
 .dlr-price b { font-family: var(--font-num); font-size: clamp(16px, 3.2vh, 21px); color: #fff; }
-.dlr-buy-btn { flex: 1; justify-content: center; }
+.dlr-buy-btn { flex: 1 1 120px; min-width: 0; justify-content: center; padding: 11px 12px; font-size: 12px; letter-spacing: .8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dlr-sell-btn { flex: 1 1 130px; min-width: 0; padding: 11px 12px; font-size: 11.5px; letter-spacing: .4px; white-space: nowrap; color: #c6d2e0; border-color: var(--line-2); }
+.dlr-sell-btn:hover { border-color: rgba(255, 82, 82, .5); color: #ffbdbd; }
 .dlr-good { color: #3ad77f; }
 .dlr-bad { color: var(--amber); }
 .stat-val .dlr-good, .stat-val .dlr-bad { color: inherit; }
@@ -1139,10 +1141,14 @@ input, textarea, [contenteditable] {
 .story-main { min-width: 0; }
 .story-ch-title { font-family: var(--font-display); font-size: 11.5px; letter-spacing: .5px; color: var(--txt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .story-ch-rival { font-size: 10px; color: var(--txt-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.story-ch-meta { display: flex; gap: 8px; margin-top: 1px; font-family: var(--font-num); font-size: 9px; color: var(--txt-mute); }
+.story-ch-meta { display: flex; gap: 8px; margin-top: 1px; font-family: var(--font-num); font-size: 9px; color: var(--txt-mute); white-space: nowrap; overflow: hidden; }
+.story-ch-meta span { flex: none; }
+.story-ch-meta span:last-child { overflow: hidden; text-overflow: ellipsis; }
 .story-thumb { width: 64px; height: 30px; display: grid; place-items: center; overflow: hidden; }
 .story-thumb img { width: 100%; height: 100%; object-fit: contain; object-position: 50% 60%; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .7)); }
-.story-state { font-family: var(--font-num); font-size: 9px; letter-spacing: .8px; color: var(--txt-mute); text-align: right; min-width: 46px; }
+.story-state { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; font-family: var(--font-num); font-size: 9px; letter-spacing: .8px; color: var(--txt-mute); text-align: right; min-width: 62px; }
+.story-state b { font-weight: 400; }
+.story-state i { font-style: normal; font-size: 8px; letter-spacing: .4px; color: #4b586b; max-width: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .story-card.is-current .story-state { color: var(--amber); }
 
 /* ---------- диалог ---------- */

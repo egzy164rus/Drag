@@ -288,12 +288,11 @@ function renderStory() {
         <div class="story-ch-meta">
           <span>${ch.distance === 402 ? '1/4 мили' : '1/2 мили'}</span>
           <span>приз $${ch.reward.toLocaleString('ru-RU')}</span>
-          <span class="story-track">${trackById(ch.track ?? 'night').name}</span>
           <span class="story-odds story-odds--${odds}">ты ${mine.toFixed(2)} · он ${theirs.toFixed(2)}</span>
         </div>
       </div>
       <div class="story-thumb" data-cls="${artOf(rival)}"></div>
-      <div class="story-state">${state === 'locked' ? 'закрыто' : state === 'done' ? 'пройдено' : 'гонка'}</div>`;
+      <div class="story-state"><b>${state === 'locked' ? 'закрыто' : state === 'done' ? 'пройдено' : 'гонка'}</b><i>${trackById(ch.track ?? 'night').name}</i></div>`;
     const art = carImage(rival, 'side');
     const thumb = el.querySelector('.story-thumb');
     if (art) { const im = document.createElement('img'); im.src = art.src; im.alt = rival.name; im.draggable = false; thumb.appendChild(im); }
@@ -889,7 +888,7 @@ function renderDealer(tier) {
     buy.disabled = true;
     buy.className = 'btn btn-ghost dlr-buy-btn';
   } else if (owned) {
-    buy.textContent = 'Сделать активной';
+    buy.textContent = 'Выбрать';
     buy.disabled = false;
     buy.className = 'btn btn-ghost dlr-buy-btn';
   } else {
