@@ -1114,7 +1114,7 @@ export class RaceView {
 
   /** Соотношение сторон спрайта машины (нужно для расстановки эффектов). */
   sideAspect(spec) {
-    const sprite = raceSprite(artOf(spec));
+    const sprite = raceSprite(spec);
     return sprite ? sprite.width / sprite.height : 2.7;
   }
 
@@ -1124,7 +1124,7 @@ export class RaceView {
    */
   drawCar(ctx, cx, baseY, h, spec, isFar, fx = {}) {
     const cls = artOf(spec);
-    const sprite = raceSprite(cls);
+    const sprite = raceSprite(spec);
     const w = h * (sprite ? sprite.width / sprite.height : 2.7);
     const x = cx - w / 2;
     const y = baseY - h;

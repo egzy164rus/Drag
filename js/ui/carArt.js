@@ -60,14 +60,56 @@ export function artImage(cls, view = 'hero') {
   return img instanceof HTMLImageElement ? img : null;
 }
 
+/* ---------- рендеры по конкретной машине ----------
+   assets/cars/<view>-<id>.webp. Если файла нет (или он ещё не загружен) — тихий откат
+   на класс кузова: игра остаётся играбельной даже с неполным набором рендеров. */
+const carImgs = new Map(); // 'hero:lada2107' → HTMLImageElement | null
+let manifest = null;       // assets/cars/index.json: {hero:[id…], side:[id…]} — чтобы не ловить 404
+
+async function getManifest() {
+  if (manifest) return manifest;
+  try {
+    const res = await fetch(BASE + 'index.json', { cache: 'no-cache' });
+    if (res.ok) manifest = await res.json();
+  } catch { /* офлайн или файла ещё нет */ }
+  manifest = manifest ?? { hero: [], side: [] };
+  return manifest;
+}
+
+export const carArtSrc = (car, view = 'hero') => `${BASE}${view}-${car?.id ?? car}.webp`;
+
+export async function loadCarArt(cars, views = ['hero']) {
+  const man = await getManifest();
+  await Promise.all(
+    cars.flatMap((car) =>
+      views.map(async (view) => {
+        const id = car?.id ?? car;
+        const key = `${view}:${id}`;
+        if (carImgs.has(key)) return;
+        if (!(man[view] ?? []).includes(id)) { carImgs.set(key, null); return; }
+        carImgs.set(key, await loadOne(carArtSrc(car, view)));
+      })
+    )
+  );
+}
+
+/** Рендер конкретной машины с откатом на класс кузова. */
+export function carImage(car, view = 'hero') {
+  const img = carImgs.get(`${view}:${car?.id ?? car}`);
+  return img instanceof HTMLImageElement ? img : artImage(artOf(car), view);
+}
+
+export const hasCarArt = (car, view = 'hero') =>
+  carImgs.get(`${view}:${car?.id ?? car}`) instanceof HTMLImageElement;
+
 /**
  * Спрайт профиля с ночным грейдингом под сцену заезда.
  * Готовится один раз на класс и кешируется в offscreen-канвасе (стоимость кадра — один drawImage).
  */
-export function raceSprite(cls) {
-  const key = cls;
+export function raceSprite(car) {
+  const key = `night:${car?.id ?? car ?? 'sedan'}`;
   if (night.has(key)) return night.get(key);
-  const img = artImage(cls, 'side');
+  const img = carImage(car, 'side');
   if (!img) return null;
 
   const c = document.createElement('canvas');

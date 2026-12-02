@@ -6,7 +6,7 @@ import { CAREERS, careerById } from './data/careers.js';
 import { STORY, chapterAt, storyLength } from './data/story.js';
 import { RaceView } from './ui/race.js';
 import { carSvg } from './ui/carSvg.js';
-import { artOf, artImage, artSrc, loadArt } from './ui/carArt.js';
+import { artOf, artImage, artSrc, loadArt, loadCarArt, carImage } from './ui/carArt.js';
 import { simulateRace } from './sim/engine.js';
 import {
   PARTS, MAX_STAGE, newSave, readSave, writeSave, clearSave,
@@ -198,7 +198,7 @@ function renderMenu() {
   // машина на подиуме
   const wrap = $('menu-car');
   const cls = artOf(spec);
-  const hero = artImage(cls, 'hero');
+  const hero = carImage(spec, 'hero');
   wrap.innerHTML = '';
   if (hero) {
     const img = document.createElement('img');
@@ -286,7 +286,7 @@ function renderStory() {
       </div>
       <div class="story-thumb" data-cls="${artOf(rival)}"></div>
       <div class="story-state">${state === 'locked' ? 'закрыто' : state === 'done' ? 'пройдено' : 'гонка'}</div>`;
-    const art = artImage(artOf(rival), 'side');
+    const art = carImage(rival, 'side');
     const thumb = el.querySelector('.story-thumb');
     if (art) { const im = document.createElement('img'); im.src = art.src; im.alt = rival.name; im.draggable = false; thumb.appendChild(im); }
     el.onclick = () => {
@@ -387,7 +387,7 @@ function renderCarHero(spec) {
   const wrap = $('car-visual');
   if (!wrap) return;
   const cls = artOf(spec);
-  const hero = artImage(cls, 'hero');
+  const hero = carImage(spec, 'hero');
   if (!hero) {
     wrap.innerHTML = carSvg(spec.color, spec.tier);
     loadArt([cls]).then(() => {
@@ -451,7 +451,7 @@ function renderGarageStrip() {
       const active = c.carId === app.save.activeCarId;
       el.className = `gs-car${active ? ' is-active' : ''}`;
       el.style.setProperty('--gs-tier', `var(--t${car.tier})`);
-      const art = artImage(artOf(car), 'side');
+      const art = carImage(car, 'side');
       el.innerHTML = `
         <span class="gs-thumb"></span>
         <span class="gs-txt"><b>${car.name}</b><small>Тир ${car.tier}</small></span>`;
@@ -780,7 +780,8 @@ function renderDealer(tier) {
   wrap.innerHTML = '';
   const img = document.createElement('img');
   img.className = 'car-hero';
-  img.src = artSrc(artOf(car), 'hero');
+  const art = carImage(car, 'hero');
+  img.src = art ? art.src : artSrc(artOf(car), 'hero');
   img.alt = car.name;
   img.draggable = false;
   wrap.appendChild(img);
@@ -852,7 +853,7 @@ function renderDealer(tier) {
     const own = s.cars.some((x) => x.carId === c.id);
     const active = s.activeCarId === c.id;
     return `<button class="dlr-tile${i === dealer.index ? ' is-on' : ''}${active ? ' is-active-car' : ''}" data-i="${i}">
-      <img src="${artSrc(artOf(c), 'hero')}" alt="" loading="lazy" draggable="false">
+      <img src="${(carImage(c, 'hero') ?? { src: artSrc(artOf(c), 'hero') }).src}" alt="" loading="lazy" draggable="false">
       <span class="dlr-tile-name">${c.name}</span>
       <span class="dlr-tile-price">${active ? 'в гараже' : own ? 'куплена' : `$${fmtMoney(c.price)}`}</span>
     </button>`;
@@ -1052,7 +1053,8 @@ function wire() {
 
 // ============ СТАРТ ============
 registerSW();
-loadArt();   // фотореалистичные рендеры: 10 webp ≈ 450 КБ, грузим на загрузочном экране
+loadArt();                 // классовые спрайты (страховка, если рендера машины нет)
+loadCarArt(CARS);          // студийные рендеры конкретных машин: assets/cars/hero-<id>.webp
 initRace();
 mountSeg(raceEls.speedSeg, 3);
 mountSeg(raceEls.gearSeg, 2);
