@@ -67,28 +67,44 @@ export class RaceView {
     if (!g) return;
     g.innerHTML = '';
     const SVGNS = 'http://www.w3.org/2000/svg';
-    const cx = 100, cy = 100, START = 135, SWEEP = 270;
-    const STEPS = 64;              // восемь интервалов 0…8 по восемь делений
+    const cx = 100, cy = 100, START = 193, SWEEP = 153;   // как на циферблате CSR: сжатая дуга
+    const STEPS = 45;                       // девять интервалов 1…10 по пять делений
+    const RED_T = 0.777;                    // красная зона: 8…10
+    const pt = (r, ang) => `${(cx + Math.cos(ang) * r).toFixed(2)} ${(cy + Math.sin(ang) * r).toFixed(2)}`;
+    const a0 = (START + SWEEP * RED_T) * Math.PI / 180;
+    const a1 = (START + SWEEP) * Math.PI / 180;
+    // полоса красной зоны со штриховкой — как на циферблате оригинала
+    const band = document.createElementNS(SVGNS, 'path');
+    band.setAttribute('d', `M ${pt(77, a0)} A 77 77 0 0 1 ${pt(77, a1)} L ${pt(92, a1)} A 92 92 0 0 0 ${pt(92, a0)} Z`);
+    band.setAttribute('fill', 'rgba(186,26,14,.62)');
+    g.appendChild(band);
+    for (const rr of [77, 92]) {
+      const arc = document.createElementNS(SVGNS, 'path');
+      arc.setAttribute('d', `M ${pt(rr, a0)} A ${rr} ${rr} 0 0 1 ${pt(rr, a1)}`);
+      arc.setAttribute('fill', 'none');
+      arc.setAttribute('stroke', '#ff3a24');
+      arc.setAttribute('stroke-width', '1.4');
+      g.appendChild(arc);
+    }
     for (let i = 0; i <= STEPS; i++) {
       const t = i / STEPS;
       const ang = (START + SWEEP * t) * Math.PI / 180;
-      const major = i % 8 === 0;
-      const red = t > 0.8749;
-      const r1 = major ? 75 : 82;
-      const r2 = 91;
+      const major = i % 5 === 0;
+      const red = t > RED_T;
+      const r1 = major ? 74 : 82;
+      const r2 = 92;
       const ln = document.createElementNS(SVGNS, 'line');
       ln.setAttribute('x1', cx + Math.cos(ang) * r1);
       ln.setAttribute('y1', cy + Math.sin(ang) * r1);
       ln.setAttribute('x2', cx + Math.cos(ang) * r2);
       ln.setAttribute('y2', cy + Math.sin(ang) * r2);
-      ln.setAttribute('class', `${major ? 'major' : ''}${red ? ' red' : ''}`.trim());
+      ln.setAttribute('class', `${major ? 'major' : ''}${red ? ' hatch' : ''}`.trim());
       g.appendChild(ln);
       if (major) {
         const txt = document.createElementNS(SVGNS, 'text');
-        txt.setAttribute('x', cx + Math.cos(ang) * 61);
-        txt.setAttribute('y', cy + Math.sin(ang) * 61 + 6);
-        txt.textContent = String(i / 8);
-        if (red) txt.setAttribute('class', 'red');
+        txt.setAttribute('x', cx + Math.cos(ang) * 66);
+        txt.setAttribute('y', cy + Math.sin(ang) * 66 + 5.6);
+        txt.textContent = String(i / 5 + 1);
         g.appendChild(txt);
       }
     }
@@ -397,7 +413,7 @@ export class RaceView {
   }
 
   setNeedle(t) {
-    const deg = -135 + 270 * Math.max(0, Math.min(1, t));
+    const deg = -77 + 153 * Math.max(0, Math.min(1, t));
     this.els.needle.style.transform = `rotate(${deg}deg)`;
   }
 
