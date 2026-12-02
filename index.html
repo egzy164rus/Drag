@@ -131,36 +131,45 @@
     <div class="hud">
       <div class="hud-progress"><span id="dist-fill"></span><i id="dist-rival"></i></div>
 
-      <div class="hud-speed">
-        <b id="hud-speed">0</b><span>км/ч</span>
-      </div>
-
       <div class="hud-gap" id="hud-gap">—</div>
 
-      <div class="hud-time"><b id="hud-time">0.00</b><span>с</span></div>
+      <div class="hud-time"><i class="flag-ic" aria-hidden="true"></i><b id="hud-time">0.00</b><span>с</span></div>
 
-      <div class="tachometer" id="tach">
-        <svg class="tach-svg" viewBox="0 0 200 122" aria-hidden="true">
-          <defs>
-            <linearGradient id="tachTrack" x1="0" y1="1" x2="1" y2="0">
-              <stop offset="0" stop-color="#1a2430" />
-              <stop offset="1" stop-color="#2c3a49" />
-            </linearGradient>
-            <linearGradient id="tachFill" x1="0" y1="1" x2="1" y2="0">
-              <stop offset="0" stop-color="#1d7fa8" />
-              <stop offset="1" stop-color="#5fe3ff" />
-            </linearGradient>
-          </defs>
-          <path class="tach-track" d="M22 111 A 78 78 0 1 1 178 111" pathLength="100" />
-          <path class="tach-fill" id="tach-fill" d="M22 111 A 78 78 0 1 1 178 111" pathLength="100" stroke-dasharray="0 100" />
-          <path class="tach-zone" id="tach-zone" d="M22 111 A 78 78 0 1 1 178 111" pathLength="100" stroke-dasharray="0 100" />
-          <g id="tach-ticks"></g>
-        </svg>
-        <div class="tach-needle" id="tach-needle"></div>
-        <div class="tach-core">
-          <b id="hud-gear">1</b>
-          <span>GEAR</span>
+      <div class="dash" id="dash">
+        <div class="dash-box dash-speed"><b id="hud-speed">0</b><span>км/ч</span></div>
+
+        <div class="tachometer" id="tach">
+          <svg class="tach-svg" viewBox="0 0 200 200" aria-hidden="true">
+            <defs>
+              <radialGradient id="tachFace" cx="50%" cy="40%" r="64%">
+                <stop offset="0" stop-color="#232f3d" />
+                <stop offset="0.68" stop-color="#111a24" />
+                <stop offset="1" stop-color="#060a10" />
+              </radialGradient>
+              <linearGradient id="tachTrack" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#16202a" />
+                <stop offset="1" stop-color="#28343f" />
+              </linearGradient>
+              <linearGradient id="tachFill" x1="0" y1="1" x2="1" y2="0">
+                <stop offset="0" stop-color="#1d7fa8" />
+                <stop offset="1" stop-color="#5fe3ff" />
+              </linearGradient>
+            </defs>
+            <circle cx="100" cy="100" r="97" fill="url(#tachFace)" stroke="rgba(150,178,208,.22)" stroke-width="1.5" />
+            <circle cx="100" cy="100" r="90" fill="none" stroke="rgba(120,152,184,.10)" stroke-width="1" />
+            <path class="tach-track" d="M 44.8 155.2 A 78 78 0 1 1 155.2 155.2" pathLength="100" />
+            <path class="tach-red" d="M 44.8 155.2 A 78 78 0 1 1 155.2 155.2" pathLength="100" stroke-dasharray="14 100" stroke-dashoffset="-86" />
+            <path class="tach-fill" id="tach-fill" d="M 44.8 155.2 A 78 78 0 1 1 155.2 155.2" pathLength="100" stroke-dasharray="0 100" />
+            <path class="tach-zone" id="tach-zone" d="M 39.2 160.8 A 86 86 0 1 1 160.8 160.8" pathLength="100" stroke-dasharray="0 100" />
+            <g id="tach-ticks"></g>
+            <g id="tach-leds"></g>
+            <text class="tach-unit" x="100" y="152">RPM x1000</text>
+          </svg>
+          <div class="tach-needle" id="tach-needle"></div>
+          <div class="tach-hub"></div>
         </div>
+
+        <div class="dash-box dash-gear"><b id="hud-gear">N</b><span>GEAR</span></div>
       </div>
 
       <div class="race-flash" id="race-flash"></div>

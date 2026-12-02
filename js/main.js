@@ -381,6 +381,7 @@ const raceEls = {
   zone: $('tach-zone'),
   fill: $('tach-fill'),
   ticks: $('tach-ticks'),
+  leds: $('tach-leds'),
   raceScreen: $('screen-race'),
 };
 
