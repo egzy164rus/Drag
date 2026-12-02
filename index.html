@@ -147,9 +147,12 @@
           <i class="dash-screw dash-screw--tl"></i><i class="dash-screw dash-screw--tr"></i>
           <i class="dash-screw dash-screw--bl"></i><i class="dash-screw dash-screw--br"></i>
         <div class="dash-box dash-speed">
-          <span class="dash-label">км/ч</span>
-          <div class="dash-display" id="hud-speed-seg"></div>
-          <b class="sr-only" id="hud-speed">0</b>
+          <div class="dash-row">
+            <span class="dash-label">км/ч</span>
+            <div class="dash-display" id="hud-speed-seg"></div>
+            <b class="sr-only" id="hud-speed">0</b>
+          </div>
+          <div class="dash-bar" title="Заряд N₂O"><span class="dash-bar-k">N₂O</span><span class="dash-bar-track"><i id="hud-nos-bar"></i></span></div>
         </div>
         <div class="tachometer" id="tach">
           <svg class="tach-svg" viewBox="0 0 200 200" aria-hidden="true">
@@ -209,9 +212,12 @@
         </div>
 
         <div class="dash-box dash-gear">
-          <div class="dash-display" id="hud-gear-seg"></div>
-          <span class="dash-label">GEAR</span>
-          <b class="sr-only" id="hud-gear">N</b>
+          <div class="dash-row">
+            <div class="dash-display" id="hud-gear-seg"></div>
+            <span class="dash-label">GEAR</span>
+            <b class="sr-only" id="hud-gear">N</b>
+          </div>
+          <div class="dash-dist"><b id="hud-dist">0</b><span id="hud-dist-total">/402 м</span></div>
         </div>
         </div>
 

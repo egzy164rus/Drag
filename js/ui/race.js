@@ -410,6 +410,7 @@ export class RaceView {
       this.els.distRival.style.left = `${Math.min(100, (this.opponent.x / this.distance) * 100)}%`;
     }
     this.setGap(p.x - this.opponent.x);
+    if (this.els.distKm) this.els.distKm.textContent = String(Math.max(0, Math.round(p.x)));
   }
 
   setNeedle(t) {
@@ -430,6 +431,11 @@ export class RaceView {
 
   setNitro(ratio) {
     this.els.nitroPad?.style.setProperty('--nos', `${(ratio * 100).toFixed(1)}%`);
+    const bar = this.els.nosBar;
+    if (bar) {
+      bar.style.width = `${(ratio * 100).toFixed(1)}%`;
+      bar.parentElement?.classList.toggle('low', ratio <= 0.25);
+    }
   }
 
   setGap(gap) {

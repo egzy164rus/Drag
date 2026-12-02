@@ -483,7 +483,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
 .dash-plate {
   position: relative; z-index: 1;
   width: 100%;
-  height: clamp(112px, 30vh, 172px);
+  height: clamp(94px, 24vh, 142px);
   margin: 0 auto;
   border-radius: 46% 46% 0 0 / 30px 30px 0 0;
   background: radial-gradient(120% 120% at 50% -22%, #55605f 0%, #333c3c 18%, #1c2223 40%, #101416 64%, #080a0c 100%);
@@ -518,19 +518,39 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
 
 /* цифровые табло */
 .dash-box {
-  position: absolute; bottom: 16px; margin: 0;
-  display: flex; align-items: center; gap: 7px;
+  position: absolute; bottom: 20px; margin: 0;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
   padding: 0; background: none; border: none; box-shadow: none;
 }
 
-.dash-label { font-family: var(--font-num); font-size: 8.5px; letter-spacing: 1.6px; color: #aebbc7; text-transform: uppercase; text-shadow: 0 1px 3px rgba(0,0,0,1); }
+.dash-row { display: flex; align-items: center; gap: 6px; }
+/* полоса заряда N₂O */
+.dash-bar { display: flex; align-items: center; gap: 5px; width: 100%; }
+.dash-bar-track {
+  flex: 1; height: 4px; border-radius: 3px; overflow: hidden;
+  background: rgba(6, 10, 14, .9);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .95), 0 0 0 1px rgba(120, 170, 210, .2);
+}
+.dash-bar i {
+  display: block; height: 100%; width: 100%; border-radius: 3px;
+  background: linear-gradient(90deg, #2f7fd6, #7fe0ff);
+  box-shadow: 0 0 6px rgba(110, 215, 255, .9);
+  transition: width .18s linear;
+}
+.dash-bar.low i { background: linear-gradient(90deg, #b33a1c, #ff8a4a); box-shadow: 0 0 6px rgba(255, 130, 70, .9); }
+.dash-bar-k { font-family: var(--font-num); font-size: 6.5px; letter-spacing: .8px; color: #7f93a6; }
+/* пройденная дистанция */
+.dash-dist { display: flex; align-items: baseline; gap: 3px; font-family: var(--font-num); align-self: flex-end; }
+.dash-dist b { font-size: 11px; color: #e8f3fb; letter-spacing: .5px; text-shadow: 0 0 6px rgba(140, 200, 255, .55); }
+.dash-dist span { font-size: 7.5px; color: #7f93a6; letter-spacing: .6px; }
+.dash-label { font-family: var(--font-num); font-size: 7.6px; letter-spacing: 1.6px; color: #aebbc7; text-transform: uppercase; text-shadow: 0 1px 3px rgba(0,0,0,1); }
 
 /* тахометр */
 .tachometer {
   position: relative; z-index: 2;
   position: absolute; left: 50%; bottom: -84%;
   transform: translateX(-50%);
-  width: clamp(186px, 58vh, 262px); aspect-ratio: 1 / 1;
+  width: clamp(152px, 47vh, 214px); aspect-ratio: 1 / 1;
   margin: 0;
   filter: drop-shadow(0 12px 26px rgba(0, 0, 0, .55));
 }
@@ -550,7 +570,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
 #tach-ticks line.major { stroke: #ffffff; stroke-width: 2.7; }
 #tach-ticks line.red, #tach-ticks line.hatch { stroke: rgba(255, 176, 158, .92); stroke-width: 1.3; }
 #tach-ticks line.hatch.major { stroke: rgba(255, 214, 202, .98); stroke-width: 2.2; }
-#tach-ticks text { fill: #d5dee5; font-family: var(--font-num); font-size: 18px; font-weight: 700; text-anchor: middle; }
+#tach-ticks text { fill: #d5dee5; font-family: var(--font-num); font-size: 15px; font-weight: 700; text-anchor: middle; }
 
 #tach-leds circle.blue { fill: rgba(70, 120, 165, .45); transition: fill .08s linear; }
 #tach-leds circle.blue.on { fill: #63d3ff; filter: drop-shadow(0 0 6px rgba(90, 210, 255, .95)); }
@@ -681,8 +701,8 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
 .dash-display svg { width: 100%; height: auto; display: block; }
 .dash-speed { left: 5.5%; }
 .dash-gear { right: 6.5%; }
-.dash-speed .dash-display { width: clamp(74px, 15vh, 112px); }
-.dash-gear .dash-display { width: clamp(34px, 7.4vh, 50px); }
+.dash-speed .dash-display { width: clamp(56px, 11.5vh, 84px); }
+.dash-gear .dash-display { width: clamp(28px, 6vh, 40px); }
 .seg polygon {
   fill: rgba(150, 180, 205, .065);
   transition: fill .05s linear;
@@ -854,10 +874,13 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
   .panel { overflow: visible; height: auto; flex: none; }
   .parts { overflow: visible; }
   .toast-stack { bottom: calc(82px + env(safe-area-inset-bottom)); }
-  /* портрет: приборная панель уходит в верхнюю часть кадра — там небо, она не спорит с падами */
-  .dash { top: calc(30px + env(safe-area-inset-top)); bottom: auto; justify-content: center; gap: 6px; }
-  .tachometer { width: 176px; bottom: -100%; }
-  .dash-box { min-width: 58px; padding: 4px 7px 4px; }
+  /* портрет: консоль внизу кадра, циферблат срезан нижней кромкой */
+  .dash { top: auto; bottom: 0; justify-content: center; gap: 4px; }
+  .dash-plate { height: 112px; border-radius: 46% 46% 0 0 / 24px 24px 0 0; }
+  .tachometer { width: 150px; bottom: -14%; top: auto; }
+  .dash-box { bottom: 6px; top: auto; min-width: 46px; }
+  .dash-speed { left: 3%; }
+  .dash-gear { right: 3%; }
   .dash-speed .dash-display { width: 46px; }
   .dash-gear .dash-display { width: 26px; }
   .pad { width: 58px; height: 84px; }
