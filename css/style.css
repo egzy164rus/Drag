@@ -1279,3 +1279,108 @@ input, textarea, [contenteditable] {
   .menu-stats { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .result-actions .btn-lg { padding: 11px 18px; font-size: 11.5px; }
 }
+
+/* ---------- трассы ---------- */
+.track-row { display: flex; gap: 7px; overflow-x: auto; padding: 1px 0 3px; flex: none; scrollbar-width: none; }
+.track-row::-webkit-scrollbar { display: none; }
+.track-chip {
+  position: relative; flex: none; display: flex; align-items: center; gap: 7px;
+  padding: 6px 11px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--line); background: rgba(255, 255, 255, .022);
+  transition: border-color .16s, background .16s, box-shadow .16s, transform .16s;
+}
+.track-chip:hover { transform: translateY(-1px); border-color: rgba(255, 255, 255, .22); }
+.track-chip.is-on {
+  border-color: color-mix(in srgb, var(--track-accent) 60%, transparent);
+  background: color-mix(in srgb, var(--track-accent) 14%, transparent);
+  box-shadow: 0 10px 26px -18px var(--track-accent);
+}
+.track-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--track-accent); box-shadow: 0 0 10px var(--track-accent); }
+.track-chip b { font-size: 10.5px; letter-spacing: .4px; color: var(--txt); font-weight: 600; }
+.track-chip span { font-size: 8.5px; color: var(--txt-mute); white-space: nowrap; }
+.track-chip.is-on span { color: var(--txt-dim); }
+
+@media (orientation: landscape) and (max-height: 470px) {
+  .track-chip span { display: none; }
+}
+
+/* ---------- понижение передачи ---------- */
+.pad--down {
+  position: absolute; z-index: 3;
+  right: clamp(18px, 3vw, 40px);
+  bottom: clamp(118px, 26vh, 176px);
+  width: clamp(46px, 6.8vh, 58px);
+  height: clamp(52px, 7.6vh, 64px);
+  transform: rotate(-8deg);
+  opacity: .9;
+}
+.pad--down .pad-stalk { inset: 0 8% 16%; border-radius: 40% 40% 26% 26% / 22% 22% 14% 14%; }
+.pad--down .pad-ic { top: 36%; color: #ffc08a; filter: drop-shadow(0 0 9px rgba(255, 150, 80, .95)); }
+.pad--down .pad-tag { font-size: 7.5px; letter-spacing: 1.1px; bottom: -1px; color: #d8a883; }
+.pad--down.pressed .pad-stalk { transform: translateY(6px) scale(.94); }
+
+@media (orientation: portrait) {
+  .pad--down { right: 10px; bottom: clamp(150px, 26vh, 210px); }
+}
+
+/* ============================================================
+   ГАРАЖ В ДУХЕ CSR: большая машина + панель с вкладками
+   ============================================================ */
+.hero { gap: 0; padding: 0; overflow: hidden; }
+.hero .car-stage { position: absolute; inset: 0; height: auto; border-radius: inherit; }
+.hero .car-wrap { inset: 5% 0% 30% 26%; }
+.hero::after {
+  content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: inherit;
+  background:
+    radial-gradient(90% 70% at 100% 0%, rgba(36, 211, 198, .10), transparent 62%),
+    linear-gradient(0deg, rgba(4, 7, 11, .92) 0%, rgba(4, 7, 11, .55) 18%, rgba(4, 7, 11, 0) 42%),
+    linear-gradient(90deg, rgba(4, 7, 11, .88) 0%, rgba(4, 7, 11, .25) 34%, rgba(4, 7, 11, 0) 54%);
+}
+.hero-badge {
+  position: absolute; left: 10px; top: 10px; display: flex; flex-direction: column; gap: 1px;
+  padding: 6px 10px; border-radius: var(--r-sm);
+  border: 1px solid rgba(242, 193, 78, .4);
+  background: linear-gradient(180deg, rgba(242, 193, 78, .2), rgba(242, 193, 78, .05));
+  backdrop-filter: blur(6px);
+}
+.hero-badge b { font-family: var(--font-display); font-size: 15px; color: var(--gold); line-height: 1; }
+.hero-badge span { font-family: var(--font-num); font-size: 8.5px; letter-spacing: 1.2px; color: #d8c08a; text-transform: uppercase; }
+.hero-head { position: absolute; left: 14px; right: 14px; bottom: 104px; z-index: 3; margin: 0; }
+.hero-head h2 { text-shadow: 0 2px 18px rgba(0, 0, 0, .95); }
+.hero .stat-list {
+  position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 3; margin: 0;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 5px 16px;
+  padding: 9px 12px; border-radius: var(--r-md);
+  border: 1px solid var(--line); background: rgba(8, 12, 18, .62); backdrop-filter: blur(10px);
+}
+.hero .stat-row { grid-template-columns: 62px 1fr auto; gap: 7px; }
+.hero .stat-name { font-size: 9px; }
+.hero .stat-val { font-size: 10.5px; min-width: 52px; }
+
+.shop-panel { padding: 10px 12px 12px; }
+.shop-tabs { display: flex; gap: 6px; flex: none; margin-bottom: 9px; }
+.shop-tab {
+  flex: 1; padding: 8px 6px; border-radius: var(--r-sm); cursor: pointer;
+  font-family: var(--font-num); font-size: 9.5px; letter-spacing: 1.6px;
+  color: var(--txt-mute); border: 1px solid var(--line); background: rgba(255, 255, 255, .02);
+  transition: color .16s, border-color .16s, background .16s;
+}
+.shop-tab.is-on {
+  color: #1b1105; border-color: transparent;
+  background: linear-gradient(180deg, #ffc074, var(--amber) 60%, var(--amber-deep));
+  box-shadow: 0 10px 24px -16px rgba(255, 138, 43, .95), inset 0 1px 0 rgba(255, 255, 255, .5);
+}
+.shop-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+.shop-body.is-hidden { display: none; }
+.shop-body .parts, .shop-body .tune { overflow-y: auto; }
+.shop-body .panel-head { margin-bottom: 2px; }
+.shop-body .predict { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.shop-body .car-note { margin-top: 2px; }
+
+@media (orientation: landscape) {
+  .garage-grid { display: grid; grid-template-columns: 1.22fr 1fr; gap: 11px; flex: 1; min-height: 0; }
+}
+@media (orientation: portrait) {
+  .garage-grid { flex: none; }
+  .hero .car-stage { height: clamp(140px, 26vh, 220px); flex: none; }
+}

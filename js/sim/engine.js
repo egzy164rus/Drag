@@ -149,6 +149,24 @@ export class DragSim {
     return quality;
   }
 
+  /**
+   * Понижение передачи. Смысл: если рано переключился вверх (двигатель «упал»),
+   * понижение возвращает обороты в тягу. Если понижать на высоких оборотах —
+   * двигатель уходит в перекрут: тяга пропадает, время теряется.
+   */
+  downshift() {
+    const c = this.car;
+    if (this.shiftLock > 0 || this.gear <= 0) return null;
+    const n = this.rpmNorm;
+    const over = n > 0.82;                       // понижение «в отсечку»
+    this.gear -= 1;
+    this.shiftLock = (this.modifiers.shiftTimeMul ?? 1) * (over ? 0.30 : 0.13);
+    if (over) { this.bogTimer = 0.34; this.badShifts += 1; }
+    else { this.perfectShifts += 0; }
+    this.shifts.push({ quality: over ? 'over' : 'down', t: this.t, gear: this.gear });
+    return over ? 'over' : 'down';
+  }
+
   fireNitro() {
     // баллон не «выливался» одним нажатием: короткий импульс, а не весь заряд
     if (this.nitroLeft <= 0.85 || this.nitroActive > 0) return false;

@@ -4,13 +4,14 @@ import { sfxShift, sfxNitro, sfxPress, sfxPop, primeAudio } from './ui/audio.js'
 import { CARS, carById, carsByTier } from './data/cars.js';
 import { CAREERS, careerById } from './data/careers.js';
 import { STORY, chapterAt, storyLength } from './data/story.js';
+import { TRACKS, trackById } from './data/tracks.js';
 import { RaceView } from './ui/race.js';
 import { carSvg } from './ui/carSvg.js';
 import { artOf, artImage, artSrc, loadArt, loadCarArt, carImage } from './ui/carArt.js';
 import { simulateRace } from './sim/engine.js';
 import {
   PARTS, MAX_STAGE, newSave, readSave, writeSave, clearSave,
-  upgradeCost, fullUpgradeCost, specFor, payout, fmtMoney,
+  upgradeCost, fullUpgradeCost, specFor, payout, fmtMoney, sellPrice,
 } from './state.js';
 
 const $ = (id) => document.getElementById(id);
@@ -287,6 +288,7 @@ function renderStory() {
         <div class="story-ch-meta">
           <span>${ch.distance === 402 ? '1/4 мили' : '1/2 мили'}</span>
           <span>приз $${ch.reward.toLocaleString('ru-RU')}</span>
+          <span class="story-track">${trackById(ch.track ?? 'night').name}</span>
           <span class="story-odds story-odds--${odds}">ты ${mine.toFixed(2)} · он ${theirs.toFixed(2)}</span>
         </div>
       </div>
@@ -352,9 +354,11 @@ function startStoryRace(index) {
   const rival = carById(ch.rivalCar);
   const opp = storyOpponent(ch, index, specFor(activeOwned(), app.career));
   const oppSpec = opp.spec;
+  const track = trackById(ch.track ?? app.save.track ?? 'night');
   app.lastRace = {
     mode: 'story', distance: ch.distance, story: true, chapter: index,
     opponentName: `${ch.rival} · ${rival.name}`,
+    track: track.id, trackName: track.name,
   };
   goFullscreen();
   showScreen('race');
@@ -366,6 +370,7 @@ function startStoryRace(index) {
       opponentDriver: { accuracy: ch.acc, earlyShift: 0.5 },
       distance: ch.distance,
       opponentName: rival.name,
+      track,
     });
   });
 }
@@ -456,8 +461,9 @@ function renderGarage() {
 
   renderCarHero(spec);
   $('car-name').textContent = spec.name;
+  $('car-pp').textContent = `PP ${carRating(spec)}`;
+  $('car-tier-badge').textContent = `Тир ${spec.tier}`;
   $('car-chips').innerHTML = `
-    <span class="pill pill--pp">PP ${carRating(spec)}</span>
     <span class="pill pill--amber">Тир ${spec.tier}</span>
     <span class="pill pill--teal">${driveLabel(spec.drive)}</span>
     <span class="pill">${spec.archetype.length > 34 ? spec.archetype.slice(0, 32) + '…' : spec.archetype}</span>`;
@@ -471,6 +477,28 @@ function renderGarage() {
 
   $('parts-total').textContent = `полный пакет $${fmtMoney(fullUpgradeCost(base, app.career))}`;
   renderGarageStrip();
+  renderTrackRow();
+}
+
+/** Выбор трассы: своя палитра сцены у каждой. */
+function renderTrackRow() {
+  const row = $('track-row');
+  if (!row) return;
+  row.innerHTML = '';
+  const cur = app.save.track ?? 'night';
+  for (const t of TRACKS) {
+    const el = document.createElement('button');
+    el.className = `track-chip${t.id === cur ? ' is-on' : ''}`;
+    el.style.setProperty('--track-accent', t.accent);
+    el.innerHTML = `<i class="track-dot"></i><b>${t.name}</b><span>${t.sub}</span>`;
+    el.onclick = () => {
+      app.save.track = t.id;
+      writeSave(app.save);
+      renderTrackRow();
+      toast(`Трасса: ${t.name}`);
+    };
+    row.appendChild(el);
+  }
 }
 
 /** Нижняя лента своих машин: переключение активной + вход в магазин. */
@@ -649,6 +677,7 @@ const raceEls = {
   distRival: $('dist-rival'),
   nitroPad: $('pad-nitro'),
   shiftPad: $('pad-shift'),
+  downPad: $('pad-down'),
   gap: $('hud-gap'),
   time: $('hud-time'),
   flash: $('race-flash'),
@@ -687,12 +716,13 @@ function opponentFor(spec) {
   };
 }
 
-function startRace(mode, distance) {
+function startRace(mode, distance, trackId) {
   goFullscreen();
   const owned = activeOwned();
   const spec = specFor(owned, app.career);
   const opp = opponentFor(spec);
-  app.lastRace = { mode, distance, opponentName: opp.name };
+  const track = trackById(trackId ?? app.save.track ?? 'night');
+  app.lastRace = { mode, distance, opponentName: opp.name, track: track.id, trackName: track.name };
   showScreen('race');
   requestAnimationFrame(() => {
     app.race.resize();
@@ -702,6 +732,7 @@ function startRace(mode, distance) {
       opponentDriver: opp.driver,
       distance,
       opponentName: opp.name,
+      track,
     });
   });
 }
@@ -718,6 +749,7 @@ function onRaceFinish(r) {
   } else {
     cash = payout({
       car: base, mode: app.lastRace.mode, perfectShifts: r.perfectShifts, won: r.won, career: app.career,
+      distance: app.lastRace.distance, trackMul: trackById(app.lastRace.track ?? 'night').payMul,
     });
   }
 
@@ -866,6 +898,23 @@ function renderDealer(tier) {
     buy.disabled = !afford;
     buy.className = `btn ${afford ? 'btn-primary' : 'btn-ghost'} dlr-buy-btn`;
   }
+  const sell = $('dlr-sell');
+  const price = sellPrice(car, s.cars.find((x) => x.carId === car.id), app.career);
+  const canSell = owned && !isActive && s.cars.length > 1;
+  sell.classList.toggle('hidden', !canSell);
+  if (canSell) {
+    sell.textContent = `Продать за $${fmtMoney(price)}`;
+    sell.onclick = () => {
+      if (!confirm(`Продать ${car.name} за $${fmtMoney(price)}?`)) return;
+      s.cars = s.cars.filter((x) => x.carId !== car.id);
+      s.cash += price;
+      writeSave(s);
+      renderGarage();
+      renderDealer();
+      toast(`Продано: ${car.name} · +$${fmtMoney(price)}`, 'ok');
+    };
+  }
+
   buy.onclick = () => {
     if (owned) {
       s.activeCarId = car.id;
@@ -958,6 +1007,16 @@ function wire() {
   $('dlg-go').onclick = () => dlgAdvance();
   $('dialogue').addEventListener('click', (e) => { if (e.target === $('dialogue')) dlgAdvance(); });
 
+  // вкладки магазина/гаража: апгрейд · тюнинг · стенд
+  const shopTabs = [...document.querySelectorAll('.shop-tab')];
+  const shopBodies = [...document.querySelectorAll('.shop-body')];
+  shopTabs.forEach((tab) => {
+    tab.onclick = () => {
+      shopTabs.forEach((t) => t.classList.toggle('is-on', t === tab));
+      shopBodies.forEach((b) => b.classList.toggle('is-hidden', b.dataset.body !== tab.dataset.tab));
+    };
+  });
+
   $('btn-race-402').onclick = () => startRace('regulation', 402);
   $('btn-race-804').onclick = () => startRace('regulation', 804);
   $('btn-testrun').onclick = () => {
@@ -1029,6 +1088,26 @@ function wire() {
   shiftPad.addEventListener('pointercancel', releaseGas);
   shiftPad.addEventListener('pointerleave', releaseGas);
 
+  const fireDown = () => {
+    primeAudio();
+    const q = app.race.tapDownshift();
+    if (!q) { sfxPress(); vib(6); return; }
+    sfxShift(q === 'over' ? 'late' : 'early');
+    vib(q === 'over' ? [0, 24, 34, 18] : [0, 10, 16, 8]);
+  };
+  const downPad = $('pad-down');
+  downPad.addEventListener('pointerdown', (e) => { e.preventDefault(); poke(downPad, 150); fireDown(); });
+  downPad.addEventListener('pointerup', () => downPad.classList.remove('pressed'));
+
+  // жест вниз по лапке переключения — тоже понижение
+  let dragStartY = null;
+  shiftPad.addEventListener('pointerdown', (e) => { dragStartY = e.clientY; });
+  shiftPad.addEventListener('pointermove', (e) => {
+    if (dragStartY == null) return;
+    if (e.clientY - dragStartY > 26) { dragStartY = null; fireDown(); }
+  });
+  shiftPad.addEventListener('pointerup', () => { dragStartY = null; });
+
   nitroPad.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     primeAudio();
@@ -1087,6 +1166,11 @@ function wire() {
           vib(8);
         }
       }
+    }
+    if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+      e.preventDefault();
+      if (e.repeat) return;
+      fireDown();
     }
     if (e.code === 'KeyN') {
       const fired = app.race.tapNitro();

@@ -34,6 +34,7 @@ export function newSave(careerId) {
     }],
     activeCarId: car.id,
     story: { chapter: 0 },   // индекс следующей главы сюжета
+    track: 'night',          // выбранная трасса для свободных заездов
     createdAt: Date.now(),
   };
 }
@@ -45,6 +46,7 @@ export function readSave() {
     const s = JSON.parse(raw);
     if (!s || s.version !== 1) return null;
     if (!s.story) s.story = { chapter: 0 };   // сохранения до сюжета
+    if (!s.track) s.track = 'night';
     return s;
   } catch { return null; }
 }
@@ -60,8 +62,8 @@ export function clearSave() {
 /** Цена следующей стадии детали */
 export function upgradeCost(car, partId, stage, career) {
   const part = PARTS.find((p) => p.id === partId);
-  const base = 160 * Math.pow(car.tier, 1.95) * part.costMul;
-  const raw = base * Math.pow(1.85, stage);
+  const base = 150 * Math.pow(car.tier, 1.85) * part.costMul;
+  const raw = base * Math.pow(1.72, stage);
   return Math.round((raw * (career?.mods?.upgradeCostMul ?? 1)) / 10) * 10;
 }
 
@@ -111,13 +113,26 @@ export function specFor(owned, career) {
 }
 
 /** Выплата за заезд */
-export function payout({ car, mode, perfectShifts, won, career }) {
-  const tierBase = [0, 800, 2400, 5500, 12000, 28000][car.tier] ?? 900;
+export function payout({ car, mode, perfectShifts, won, career, distance = 402, trackMul = 1 }) {
+  const tierBase = [0, 1400, 3800, 8000, 17000, 36000][car.tier] ?? 900;
   const modeMul = { regulation: 1, ladder: 1.15, crew: 1.3, daily: 1.6, restriction: 1.1 }[mode] ?? 1;
-  const winMul = won ? 1 : 0.35;
-  const skill = 1 + 0.02 * perfectShifts;
+  const winMul = won ? 1 : 0.4;
+  const skill = 1 + 0.025 * perfectShifts;
+  const distMul = distance >= 804 ? 1.7 : 1;
   const daily = mode === 'daily' ? (career?.mods?.dailyMul ?? 1) : 1;
-  return Math.round(tierBase * modeMul * winMul * skill * daily);
+  return Math.round((tierBase * modeMul * winMul * skill * distMul * trackMul * daily) / 10) * 10;
+}
+
+/** Цена продажи машины: 55% от салонной цены + 30% вложенного в детали. */
+export function sellPrice(car, owned = null, career = null) {
+  let invested = 0;
+  if (owned) {
+    for (const p of PARTS) {
+      const stage = owned.upgrades?.[p.id] ?? 0;
+      for (let s = 0; s < stage; s += 1) invested += upgradeCost(car, p.id, s, career);
+    }
+  }
+  return Math.round((car.price * 0.55 + invested * 0.3) / 10) * 10;
 }
 
 export function stripValue(car, career) {

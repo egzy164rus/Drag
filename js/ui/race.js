@@ -3,6 +3,7 @@ import { engineStart, engineRpm, engineStop, burnout, screechStop, sfxLaunch, sf
 import { setSeg } from './seg.js';
 import { DragSim, DT, LAUNCH_ZONE } from '../sim/engine.js';
 import { artOf, raceSprite } from './carArt.js';
+import { trackById } from '../data/tracks.js';
 
 // Геометрия сцены задаётся в долях высоты кадра и метрах мира (вид строго сбоку).
 const DASH_M = 9;      // шаг разметки между полосами, м
@@ -137,21 +138,19 @@ export class RaceView {
     const horizon = Math.round(H * 0.46);
     this.horizon = horizon;
     const rnd = mulberry(1337);
+    const P = this.pal ?? trackById('night').pal;
 
     // небо + звёзды
     const sky = document.createElement('canvas');
     sky.width = W; sky.height = horizon + 2;
     const sctx = sky.getContext('2d');
     const grad = sctx.createLinearGradient(0, 0, 0, horizon);
-    grad.addColorStop(0, '#04060b');
-    grad.addColorStop(0.45, '#0a1020');
-    grad.addColorStop(0.78, '#182238');
-    grad.addColorStop(1, '#3a2a3a');
+    for (const [stop, color] of P.sky) grad.addColorStop(stop, color);
     sctx.fillStyle = grad;
     sctx.fillRect(0, 0, W, horizon);
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < P.stars.count; i++) {
       const x = rnd() * W, y = rnd() * horizon * 0.75, r = rnd() * 1.3 + 0.3;
-      sctx.globalAlpha = 0.15 + rnd() * 0.55;
+      sctx.globalAlpha = (0.15 + rnd() * 0.55) * (P.stars.alpha / 0.55);
       sctx.fillStyle = i % 9 === 0 ? '#9fe8ff' : '#ffffff';
       sctx.beginPath();
       sctx.arc(x, y, r, 0, Math.PI * 2);
@@ -161,14 +160,8 @@ export class RaceView {
     this.sky = sky;
 
     // два плана города
-    this.cityFar = this.makeCityLayer(W * 2, horizon, {
-      seed: 21, minH: 0.18, maxH: 0.62, width: [22, 52], gap: [5, 14],
-      face: '#0a1220', faceTop: '#101c2e', window: 'rgba(255,196,120,', winAlpha: 0.5,
-    });
-    this.cityNear = this.makeCityLayer(W * 2, horizon, {
-      seed: 77, minH: 0.1, maxH: 0.4, width: [34, 78], gap: [4, 20],
-      face: '#05080e', faceTop: '#0a1018', window: 'rgba(255,210,140,', winAlpha: 0.75,
-    });
+    this.cityFar = this.makeCityLayer(W * 2, horizon, P.cityFar);
+    this.cityNear = this.makeCityLayer(W * 2, horizon, P.cityNear);
     // воздушная перспектива: дальний план мягче, чем ближний
     this.cityFar = this.preblur(this.cityFar, 1.2);
     this.cityNear = this.preblur(this.cityNear, 0.45);
@@ -228,6 +221,14 @@ export class RaceView {
   start(opts) {
     this.opts = opts;
     this.distance = opts.distance;
+
+    // трасса: своя палитра неба/города/асфальта; при смене — пересобираем фон
+    const trackId = opts.track?.id ?? opts.track ?? 'night';
+    if (this.trackId !== trackId) {
+      this.trackId = trackId;
+      this.pal = trackById(trackId).pal;
+      if (this.W) this.buildBackground();
+    }
     this.player = null;
     this.opponent = new DragSim(opts.opponentSpec, {
       distance: opts.distance,
@@ -277,6 +278,18 @@ export class RaceView {
     this.exhaust = q === 'perfect' ? 0.16 : 0.26;
     return q;
     if (q === 'perfect') this.buzz(12);
+  }
+
+  /** Понижение передачи: свой звук и вспышка, но без «перфекта» — это не апшифт. */
+  tapDownshift() {
+    if (this.phase !== 'racing' || !this.player) return null;
+    const q = this.player.downshift();
+    if (!q) return null;
+    this.flash(q === 'over' ? 'ПЕРЕКРУТ' : 'ВНИЗ', q === 'over' ? 'bad' : 'launch');
+    this.kick = q === 'over' ? 3.2 : 1.6;
+    this.exhaust = q === 'over' ? 0.3 : 0.2;
+    this.buzz(q === 'over' ? 26 : 10);
+    return q;
   }
 
   tapNitro() {
@@ -517,6 +530,7 @@ export class RaceView {
    */
   renderFrame(dtRaw = 0.016) {
     const dt = Math.max(0.001, Math.min(0.05, dtRaw));
+    const P = this.pal ?? trackById('night').pal;
     const ctx = this.ctx;
     const W = this.W, H = this.H;
     const p = this.player;
@@ -566,9 +580,9 @@ export class RaceView {
 
     // тёплое свечение над горизонтом
     const glow = ctx.createLinearGradient(0, horizon - H * 0.2, 0, horizon + H * 0.06);
-    glow.addColorStop(0, 'rgba(255,150,80,0)');
-    glow.addColorStop(0.6, 'rgba(255,138,60,.15)');
-    glow.addColorStop(1, 'rgba(120,60,30,.03)');
+    glow.addColorStop(0, P.glow[0]);
+    glow.addColorStop(0.6, P.glow[1]);
+    glow.addColorStop(1, P.glow[2]);
     ctx.fillStyle = glow;
     ctx.fillRect(0, horizon - H * 0.2, W, H * 0.26);
 
@@ -582,28 +596,28 @@ export class RaceView {
 
     // ---- обочина за дорогой ----
     const verge = ctx.createLinearGradient(0, horizon, 0, roadTop);
-    verge.addColorStop(0, '#070a10');
-    verge.addColorStop(1, '#0d131b');
+    verge.addColorStop(0, P.verge[0]);
+    verge.addColorStop(1, P.verge[1]);
     ctx.fillStyle = verge;
     ctx.fillRect(0, horizon, W, roadTop - horizon + 1);
 
     // ---- полотно: дальняя полоса (темнее) и ближняя (светлее) ----
     let g = ctx.createLinearGradient(0, roadTop, 0, laneDiv);
-    g.addColorStop(0, '#151b23');
-    g.addColorStop(1, '#1d242e');
+    g.addColorStop(0, P.roadFar[0]);
+    g.addColorStop(1, P.roadFar[1]);
     ctx.fillStyle = g;
     ctx.fillRect(0, roadTop, W, laneDiv - roadTop);
 
     g = ctx.createLinearGradient(0, laneDiv, 0, roadBottom);
-    g.addColorStop(0, '#222a34');
-    g.addColorStop(1, '#2d3540');
+    g.addColorStop(0, P.roadNear[0]);
+    g.addColorStop(1, P.roadNear[1]);
     ctx.fillStyle = g;
     ctx.fillRect(0, laneDiv, W, H - laneDiv);
 
     // воздушная дымка на дальней полосе: она «уходит» вглубь кадра
     const haze = ctx.createLinearGradient(0, roadTop, 0, laneDiv + roadDepth * 0.1);
-    haze.addColorStop(0, 'rgba(58, 84, 116, .20)');
-    haze.addColorStop(1, 'rgba(58, 84, 116, 0)');
+    haze.addColorStop(0, P.haze);
+    haze.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = haze;
     ctx.fillRect(0, roadTop, W, (laneDiv - roadTop) + roadDepth * 0.1);
 
@@ -621,14 +635,14 @@ export class RaceView {
     }
 
     // кромка асфальта сверху
-    ctx.fillStyle = 'rgba(190,205,225,.10)';
+    ctx.fillStyle = P.edge;
     ctx.fillRect(0, roadTop, W, Math.max(1, H * 0.004));
 
     // разметка между полосами
     const firstDash = Math.floor((camX - playerX / pxmRoad) / DASH_M) - 1;
     const lastDash = camX + (W - playerX) / pxmRoad + DASH_M * 2;
     const dashW = Math.max(2, H * 0.007);
-    ctx.fillStyle = 'rgba(236,244,255,.52)';
+    ctx.fillStyle = P.dash;
     for (let w = firstDash * DASH_M; w < lastDash; w += DASH_M) {
       const x1 = toRoadX(w);
       const x2 = toRoadX(w + DASH_M * 0.58);
@@ -646,10 +660,10 @@ export class RaceView {
       ctx.fillRect(x1, laneDiv, Math.max(2, x2 - x1), roadBottom - laneDiv);
     }
     // тонкая кромка асфальта внизу кадра
-    ctx.fillStyle = 'rgba(210,224,240,.10)';
+    ctx.fillStyle = P.edge;
     ctx.fillRect(0, roadBottom - Math.max(1, H * 0.004), W, Math.max(1, H * 0.004));
     if (roadBottom < H) {
-      ctx.fillStyle = 'rgba(3,5,9,.96)';
+      ctx.fillStyle = P.bottom;
       ctx.fillRect(0, roadBottom, W, H - roadBottom);
     }
 
@@ -660,9 +674,9 @@ export class RaceView {
       const x = toRoadX(w);
       if (x < -160 || x > W + 160) continue;
       const rg = ctx.createLinearGradient(0, roadTop, 0, H);
-      rg.addColorStop(0, 'rgba(255,206,140,.07)');
-      rg.addColorStop(0.55, 'rgba(255,196,120,.10)');
-      rg.addColorStop(1, 'rgba(255,190,110,0)');
+      rg.addColorStop(0, P.lampRef[0]);
+      rg.addColorStop(0.55, P.lampRef[1]);
+      rg.addColorStop(1, P.lampRef[2]);
       ctx.fillStyle = rg;
       ctx.beginPath();
       ctx.moveTo(x - H * 0.05 * k, roadTop);
@@ -686,8 +700,8 @@ export class RaceView {
       if (x < -20 || x > W + 20) continue;
       const hh = H * 0.016 * k;
       const gg = ctx.createLinearGradient(x, roadBottom - hh, x, roadBottom);
-      gg.addColorStop(0, 'rgba(255,244,214,.9)');
-      gg.addColorStop(1, 'rgba(255,186,90,.35)');
+      gg.addColorStop(0, P.reflector[0]);
+      gg.addColorStop(1, P.reflector[1]);
       ctx.fillStyle = gg;
       ctx.fillRect(x, roadBottom - hh - H * 0.012 * k, Math.max(1.5, W * 0.0016), hh);
     }

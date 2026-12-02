@@ -152,31 +152,43 @@
           <div class="stage-spot"></div>
           <div class="car-wrap" id="car-visual"></div>
           <div class="stage-floor"></div>
+          <div class="hero-badge">
+            <b id="car-pp">PP 0</b>
+            <span id="car-tier-badge">Тир 1</span>
+          </div>
         </div>
         <div class="hero-head">
           <h2 id="car-name">—</h2>
           <div class="chips-row" id="car-chips"></div>
         </div>
         <div class="stat-list" id="car-stats"></div>
-        <p class="car-note" id="car-note"></p>
       </section>
 
-      <section class="panel parts-panel">
-        <div class="panel-head">
-          <span class="panel-title">Апгрейды</span>
-          <span class="panel-hint" id="parts-total"></span>
+      <section class="panel shop-panel">
+        <div class="shop-tabs" id="shop-tabs">
+          <button class="shop-tab is-on" data-tab="parts">АПГРЕЙД</button>
+          <button class="shop-tab" data-tab="tune">ТЮНИНГ</button>
+          <button class="shop-tab" data-tab="stand">СТЕНД</button>
         </div>
-        <div class="parts" id="parts"></div>
-      </section>
 
-      <section class="panel tune-panel">
-        <div class="panel-head"><span class="panel-title">Тюнинг</span></div>
-        <div class="tune" id="tune"></div>
-        <div class="panel-head mt"><span class="panel-title">Стенд</span><span class="panel-hint">идеальное вождение</span></div>
-        <div class="predict" id="predict"></div>
-        <button class="btn btn-ghost btn-sm" id="btn-testrun">Пересчитать точно</button>
+        <div class="shop-body" data-body="parts">
+          <div class="panel-head"><span class="panel-hint" id="parts-total"></span></div>
+          <div class="parts" id="parts"></div>
+        </div>
+
+        <div class="shop-body is-hidden" data-body="tune">
+          <div class="tune" id="tune"></div>
+        </div>
+
+        <div class="shop-body is-hidden" data-body="stand">
+          <div class="predict" id="predict"></div>
+          <button class="btn btn-ghost btn-sm" id="btn-testrun">Пересчитать точно</button>
+          <p class="car-note" id="car-note"></p>
+        </div>
       </section>
     </div>
+
+    <div class="track-row" id="track-row" aria-label="Трасса"></div>
 
     <div class="garage-strip" id="garage-strip" aria-label="Мои машины"></div>
 
@@ -289,6 +301,11 @@
           <span class="pad-stalk"><svg class="pad-ic pad-ic--shift" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.4 L21.4 11.6 L17 11.6 L17 21.6 L7 21.6 L7 11.6 L2.6 11.6 Z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round"/></svg></span>
           <span class="pad-tag">SHIFT</span>
         </button>
+
+        <button class="pad pad--down" id="pad-down" aria-label="Понизить передачу">
+          <span class="pad-stalk"><svg class="pad-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 L3 12.2 L7.4 12.2 L7.4 3 L16.6 3 L16.6 12.2 L21 12.2 Z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round"/></svg></span>
+          <span class="pad-tag">DOWN</span>
+        </button>
       </div>
 
       <div class="race-flash" id="race-flash"></div>
@@ -348,6 +365,7 @@
         <div class="dlr-buy">
           <div class="dlr-price"><span>Цена</span><b id="dlr-price">$0</b></div>
           <button class="btn btn-primary dlr-buy-btn" id="dlr-buy">Купить</button>
+          <button class="btn btn-ghost dlr-sell-btn hidden" id="dlr-sell">Продать</button>
         </div>
       </div>
     </div>
