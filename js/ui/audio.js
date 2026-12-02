@@ -122,36 +122,57 @@ export function engineStart() {
   const osc = ctx.createOscillator();
   osc.type = 'sawtooth';
   osc.frequency.value = 48;
-  const sub = ctx.createOscillator();
+  const osc2 = ctx.createOscillator();          // расстроенная копия — «шершавость»
+  osc2.type = 'sawtooth';
+  osc2.frequency.value = 48.6;
+  osc2.detune.value = 9;
+  const sub = ctx.createOscillator();           // суб-октава, даёт тело
   sub.type = 'square';
-  sub.frequency.value = 96;
+  sub.frequency.value = 24;
   const lp = ctx.createBiquadFilter();
   lp.type = 'lowpass';
   lp.frequency.value = 520;
-  lp.Q.value = 6;
+  lp.Q.value = 7;
+  const hp = ctx.createBiquadFilter();          // убираем бубнёж ниже 40 Гц
+  hp.type = 'highpass';
+  hp.frequency.value = 38;
+  const shaper = ctx.createWaveShaper();        // лёгкий гроул
+  const curve = new Float32Array(1024);
+  for (let i = 0; i < 1024; i++) {
+    const x = (i / 1023) * 2 - 1;
+    curve[i] = Math.tanh(x * 2.6) * 0.82;
+  }
+  shaper.curve = curve;
+  shaper.oversample = '2x';
   const g = ctx.createGain();
   g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(0.055, t + 0.35);
-  osc.connect(lp);
-  sub.connect(lp);
-  lp.connect(g).connect(ctx.destination);
-  osc.start(t);
-  sub.start(t);
-  engine = { osc, sub, lp, g };
+  g.gain.exponentialRampToValueAtTime(0.058, t + 0.35);
+  const mix = ctx.createGain();
+  mix.gain.value = 0.55;
+  osc.connect(mix);
+  osc2.connect(mix);
+  sub.connect(mix);
+  mix.connect(shaper).connect(lp).connect(hp).connect(g).connect(ctx.destination);
+  osc.start(t); osc2.start(t); sub.start(t);
+  engine = { osc, osc2, sub, lp, g, mix, limiter: 0 };
 }
 
-/** t: 0 — холостые, 1 — отсечка. */
-export function engineRpm(t) {
+export function engineRpm(t, limiter = 0) {
   if (!engine) return;
   const ctx = audio();
   if (!ctx) return;
   const now = ctx.currentTime;
   const n = Math.max(0, Math.min(1.05, t));
   const f = 44 + n * 96;
-  engine.osc.frequency.setTargetAtTime(f, now, 0.05);
-  engine.sub.frequency.setTargetAtTime(f * 2.02, now, 0.05);
-  engine.lp.frequency.setTargetAtTime(460 + n * 1500, now, 0.07);
-  engine.g.gain.setTargetAtTime(0.045 + n * 0.03, now, 0.08);
+  const wob = limiter ? Math.sin(now * 62) * 2.5 : 0;   // тряска на отсечке
+  engine.osc.frequency.setTargetAtTime(f + wob, now, 0.04);
+  engine.osc2.frequency.setTargetAtTime(f * 1.012 + wob, now, 0.045);
+  engine.sub.frequency.setTargetAtTime(f * 0.5, now, 0.05);
+  engine.lp.frequency.setTargetAtTime(430 + n * 1700 + (limiter ? Math.sin(now * 62) * 260 : 0), now, 0.06);
+  // на отсечке усиление рвётся — слышно, как мотор «трещит» в ограничителе
+  const base = 0.045 + n * 0.032;
+  const gate = limiter ? 0.55 + 0.45 * Math.abs(Math.sin(now * 46)) : 1;
+  engine.g.gain.setTargetAtTime(base * gate, now, 0.02);
 }
 
 export function engineStop() {
@@ -163,7 +184,7 @@ export function engineStop() {
   const now = ctx.currentTime;
   e.g.gain.setTargetAtTime(0.0001, now, 0.1);
   setTimeout(() => {
-    try { e.osc.stop(); e.sub.stop(); } catch { /* уже остановлен */ }
+    try { e.osc.stop(); e.osc2.stop(); e.sub.stop(); } catch { /* уже остановлен */ }
   }, 420);
 }
 
@@ -208,6 +229,44 @@ export function screechStop() {
   setTimeout(() => {
     try { s.src.stop(); s.lfo.stop(); } catch { /* уже */ }
   }, 500);
+}
+
+/* ---------- отсчёт перед стартом ---------- */
+export function sfxBeep(high = false) {
+  const ctx = audio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  osc.type = high ? 'triangle' : 'sine';
+  osc.frequency.setValueAtTime(high ? 1180 : 620, now);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, now);
+  g.gain.exponentialRampToValueAtTime(high ? 0.16 : 0.12, now + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + (high ? 0.42 : 0.16));
+  osc.connect(g).connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + (high ? 0.45 : 0.2));
+  if (high) click(ctx, { freq: 2400, gain: 0.1, dur: 0.12, q: 2 });
+}
+
+/* ---------- хлопок выхлопа на переключении ---------- */
+export function sfxPop() {
+  const ctx = audio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuffer(ctx, 0.16);
+  const bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.setValueAtTime(320, now);
+  bp.frequency.exponentialRampToValueAtTime(140, now + 0.1);
+  bp.Q.value = 1.6;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.16, now);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+  src.connect(bp).connect(g).connect(ctx.destination);
+  src.start(now);
+  src.stop(now + 0.14);
 }
 
 /* ---------- старт: раскрутка + срыв в пробуксовку ---------- */

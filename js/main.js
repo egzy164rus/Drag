@@ -1,6 +1,6 @@
 // Точка входа: экраны, экономика, связка UI ↔ симуляция.
 import { mountSeg } from './ui/seg.js';
-import { sfxShift, sfxNitro, sfxPress, sfxLaunch, primeAudio } from './ui/audio.js';
+import { sfxShift, sfxNitro, sfxPress, sfxPop, primeAudio } from './ui/audio.js';
 import { CARS, carById, carsByTier } from './data/cars.js';
 import { CAREERS, careerById } from './data/careers.js';
 import { RaceView } from './ui/race.js';
@@ -663,23 +663,27 @@ function wire() {
   const fireShift = () => {
     primeAudio();
     if (app.race.phase === 'launch') {
-      app.race.tapLaunch();
-      sfxLaunch(1);
-      vib([0, 26, 34, 18]);
+      // на старте лапка — это газ: держим, чтобы вывести стрелку в зелёную зону
+      app.race.setThrottle(true);
       return;
     }
     const q = app.race.tapShift();
     if (!q) { sfxPress(); vib(8); return; }
     sfxShift(q);
+    if (q === 'perfect' || q === 'good') sfxPop();
     // вибрация отвечает на качество переключения
     if (q === 'perfect') vib([0, 16, 26, 14, 20, 12]);
     else if (q === 'good') vib([0, 14, 18, 10]);
     else vib([0, 30, 46, 26]);
   };
   shiftPad.addEventListener('pointerdown', (e) => { e.preventDefault(); poke(shiftPad, 150); fireShift(); });
-  shiftPad.addEventListener('pointerup', () => shiftPad.classList.remove('pressed'));
-  shiftPad.addEventListener('pointercancel', () => shiftPad.classList.remove('pressed'));
-  shiftPad.addEventListener('pointerleave', () => shiftPad.classList.remove('pressed'));
+  const releaseGas = () => {
+    shiftPad.classList.remove('pressed');
+    if (app.race.phase === 'launch') app.race.setThrottle(false);
+  };
+  shiftPad.addEventListener('pointerup', releaseGas);
+  shiftPad.addEventListener('pointercancel', releaseGas);
+  shiftPad.addEventListener('pointerleave', releaseGas);
 
   nitroPad.addEventListener('pointerdown', (e) => {
     e.preventDefault();
@@ -691,6 +695,12 @@ function wire() {
   nitroPad.addEventListener('pointerup', () => nitroPad.classList.remove('pressed'));
   window.addEventListener('pointerdown', primeAudio, { once: true });
 
+  window.addEventListener('keyup', (e) => {
+    if (e.code !== 'Space') return;
+    $('pad-shift').classList.remove('pressed');
+    if (app.race.phase === 'launch') app.race.setThrottle(false);
+  });
+
   window.addEventListener('keydown', (e) => {
     if (!$('screen-race').classList.contains('is-active')) return;
     if (e.code === 'Space') {
@@ -698,12 +708,10 @@ function wire() {
       if (e.repeat) return;
       const el = $('pad-shift');
       el.classList.add('pressed');
-      setTimeout(() => el.classList.remove('pressed'), 150);
       if (app.race.phase === 'launch') {
-        app.race.tapLaunch();
-        sfxLaunch(1);
-        vib([0, 26, 34, 18]);
+        app.race.setThrottle(true);
       } else {
+        setTimeout(() => el.classList.remove('pressed'), 150);
         const q = app.race.tapShift();
         if (q) {
           sfxShift(q);

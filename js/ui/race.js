@@ -1,5 +1,5 @@
 // Экран заезда: ночная трасса, премиальный рендер на Canvas 2D + HUD в DOM.
-import { engineStart, engineRpm, engineStop, burnout, screechStop } from './audio.js';
+import { engineStart, engineRpm, engineStop, burnout, screechStop, sfxLaunch, sfxBeep, sfxPop } from './audio.js';
 import { setSeg } from './seg.js';
 import { DragSim, DT, LAUNCH_ZONE } from '../sim/engine.js';
 import { artOf, raceSprite } from './carArt.js';
@@ -9,6 +9,8 @@ const DASH_M = 9;      // шаг разметки между полосами, �
 const LAMP_M = 26;     // шаг фонарей вдоль трассы, м
 const RAIL_M = 3;      // шаг стоек ограждения, м
 const REFL_M = 4.5;    // шаг светоотражающих столбиков, м
+const COUNT_S = 3.0;  // отсчёт перед стартом: 3…2…1…GO
+const LIMIT_T = 0.965; // упор отсечки на тахометре
 
 export class RaceView {
   constructor(els) {
@@ -232,7 +234,12 @@ export class RaceView {
       driver: opts.opponentDriver ?? { accuracy: 0.88, earlyShift: 0.3 },
     });
     this.phase = 'launch';
-    this.launchT = 0;
+    this.launchT = 0;          // обороты на старте: растут, пока держишь газ
+    this.gas = false;          // газ нажат
+    this.limiter = 0;          // 1 — упёрлись в отсечку
+    this.countdown = COUNT_S;  // 3…2…1…GO
+    this.lastBeep = 9;
+    this.lightPhase = 0;       // 0 красный, 1 жёлтый, 2 зелёный
     this.launchStartedAt = performance.now();
     this.finishedAt = null;
     this.playerResult = null;
@@ -283,13 +290,21 @@ export class RaceView {
     return false;
   }
 
-  tapLaunch() {
+  /** Газ: на старте держим лапку — обороты ползут вверх, отпускаем — падают. */
+  setThrottle(on) {
+    if (this.phase !== 'launch') return;
+    this.gas = !!on;
+  }
+
+  doLaunch() {
     if (this.phase !== 'launch') return;
     const n = this.launchT;
+    const ideal = 0.76;                    // сладкая точка: чуть ниже красной зоны
     let quality;
-    if (n >= LAUNCH_ZONE.start && n <= LAUNCH_ZONE.end) quality = n >= 0.84 ? 1 : 0.9;
-    else if (n < LAUNCH_ZONE.start) quality = 0;
-    else quality = 0.55;
+    if (n > LAUNCH_ZONE.end) quality = 0.55;               // перекрут — пробуксовка и дым
+    else if (Math.abs(n - ideal) <= 0.06) quality = 1;      // идеальный старт
+    else if (n >= LAUNCH_ZONE.start) quality = Math.abs(n - ideal) <= 0.14 ? 0.9 : 0.75;
+    else quality = Math.max(0, 0.4 * (n / LAUNCH_ZONE.start));
 
     this.player = new DragSim(this.opts.playerSpec, {
       distance: this.distance,
@@ -298,9 +313,19 @@ export class RaceView {
     });
     this.phase = 'racing';
     this.raceStart = performance.now();
-    const label = quality === 1 ? 'ИДЕАЛЬНЫЙ СТАРТ' : quality >= 0.9 ? 'ХОРОШИЙ СТАРТ' : quality === 0 ? 'ФАЛЬСТАРТ' : 'ПОЗДНИЙ СТАРТ';
-    this.flash(label, quality >= 0.9 ? 'perfect' : quality === 0 ? 'bad' : 'launch');
+    const label = quality === 1 ? 'ИДЕАЛЬНЫЙ СТАРТ' : quality >= 0.9 ? 'ХОРОШИЙ СТАРТ'
+      : quality >= 0.5 ? 'ПРОБУКСОВКА' : quality > 0.15 ? 'ВЯЛЫЙ СТАРТ' : 'ПРОСПАЛ СТАРТ';
+    this.flash(label, quality >= 0.9 ? 'perfect' : quality >= 0.5 ? 'launch' : 'bad');
     this.buzz(quality >= 0.9 ? 18 : 30);
+    sfxLaunch(quality);
+    burnout(Math.min(1, 0.35 + this.launchT * 0.75));
+    this.els.tach?.classList.remove('overrev');
+  }
+
+  /** Совместимость: тап по лапке на старте — короткий «газ в пол». */
+  tapLaunch() {
+    if (this.phase !== 'launch') return;
+    this.launchT = Math.min(1, this.launchT + 0.18);
   }
 
   // ---------- ЦИКЛ ----------
@@ -310,10 +335,25 @@ export class RaceView {
     this.last = now;
 
     if (this.phase === 'launch') {
-      this.launchT = Math.min(1.02, ((now - this.launchStartedAt) % 1650) / 1650 * 1.02);
-      engineRpm(0.15 + this.launchT * 0.55);
+      const dt = dtMs / 1000;
+      this.countdown = Math.max(0, this.countdown - dt);
+      // обороты: газ поднимает, без газа падают; на упоре — отсечка
+      if (this.gas) this.launchT = Math.min(1, this.launchT + dt * 0.9);
+      else this.launchT = Math.max(0, this.launchT - dt * 0.36);
+      this.limiter = this.launchT >= LIMIT_T - 0.001 ? 1 : 0;
+      // отсечка бьётся: стрелка дрожит у предела
+      this.revDisplay = this.limiter
+        ? LIMIT_T + Math.sin(now / 26) * 0.016 + Math.sin(now / 11) * 0.006
+        : this.launchT;
+      // звук: отсчёт 3-2-1, потом ГО
+      const sec = Math.ceil(this.countdown);
+      if (sec < this.lastBeep && sec > 0) { sfxBeep(false); this.lastBeep = sec; }
+      if (this.countdown === 0 && this.lightPhase !== 2) sfxBeep(true);
+      this.lightPhase = this.countdown > 0.7 ? 0 : this.countdown > 0 ? 1 : 2;
+      engineRpm(0.12 + this.revDisplay * 0.62, this.limiter);
       this.updateHudLaunch();
-      this.renderFrame(dtMs / 1000);
+      if (this.countdown === 0) this.doLaunch();
+      this.renderFrame(dt);
       return;
     }
 
@@ -375,15 +415,16 @@ export class RaceView {
   }
 
   updateHudLaunch() {
-    this.setNeedle(this.launchT);
+    const rev = this.revDisplay ?? this.launchT;
+    this.setNeedle(rev);
     this.setZone(LAUNCH_ZONE.start, LAUNCH_ZONE.end);
-    this.setShiftLights(this.launchT, LAUNCH_ZONE);
+    this.setShiftLights(rev, LAUNCH_ZONE);
+    // упёрлись в отсечку — циферблат аварийно пульсирует, лапка дрожит
+    this.els.tach?.classList.toggle('overrev', !!this.limiter);
+    this.els.shiftPad?.classList.toggle('limiter', !!this.limiter);
     this.setReadouts(0, '1');   // на старте драг-кар уже стоит на первой
     this.els.dist.style.width = '0%';
     if (this.els.distRival) this.els.distRival.style.left = '0%';
-    this.els.tach?.classList.remove('overrev');
-    this.els.shiftPad?.classList.remove('ready');
-    this.els.tach?.classList.remove('ready');
     if (this.els.time) this.els.time.textContent = '0.00';
     this.setNitro(1);
     this.els.nitroPad?.classList.remove('dead');
@@ -418,8 +459,19 @@ export class RaceView {
     this.els.needle.style.transform = `rotate(${deg}deg)`;
   }
 
+  /** Угол (в SVG) для доли шкалы 0…1 — та же дуга, что у насечек. */
+  angAt(t) {
+    return (193 + 153 * Math.max(0, Math.min(1, t))) * Math.PI / 180;
+  }
+
+  /** Зелёная зона на шкале — куда вывести стрелку перед стартом и когда жать переключение. */
   setZone(start, end) {
-    if (!this.els.zone) return;
+    const el = this.els.zone;
+    if (!el) return;
+    const a0 = this.angAt(start), a1 = this.angAt(end);
+    const p = (r, a) => `${(100 + Math.cos(a) * r).toFixed(2)} ${(100 + Math.sin(a) * r).toFixed(2)}`;
+    el.setAttribute('d', `M ${p(74, a0)} A 74 74 0 0 1 ${p(74, a1)} L ${p(92, a1)} A 92 92 0 0 0 ${p(92, a0)} Z`);
+    return;
     this.els.zone.setAttribute('stroke-dasharray', `${(end - start) * 100} 100`);
     this.els.zone.setAttribute('stroke-dashoffset', `${-start * 100}`);
   }
@@ -997,10 +1049,7 @@ export class RaceView {
 
     // какая лампа горит: на старте — по таймингу, в заезде — зелёная
     let lit = 2;
-    if (this.phase === 'launch') {
-      const lt = this.launchT;
-      lit = lt < 0.5 ? 0 : lt < LAUNCH_ZONE.start ? 1 : 2;
-    }
+    if (this.phase === 'launch') lit = this.lightPhase ?? 0;
     const colors = [
       ['#ff5340', 'rgba(58,22,20,.95)'],
       ['#ffb03a', 'rgba(58,42,18,.95)'],

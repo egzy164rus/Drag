@@ -13,7 +13,7 @@ export const IDLE_RPM = 2200;   // ниже — сцепление проска�
 const TRACTION_FACTOR = { RWD: 1.16, AWD: 1.28, FWD: 0.74 };
 
 export const SHIFT_ZONE = { start: 0.82, end: 0.96 };   // окно perfect shift в долях отсечки
-export const LAUNCH_ZONE = { start: 0.70, end: 0.93 };
+export const LAUNCH_ZONE = { start: 0.50, end: 0.84 };
 
 const torqueCache = new Map();
 
