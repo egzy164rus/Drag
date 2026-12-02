@@ -10,9 +10,11 @@ rembg (u2net) -> бинарная маска -> де-контаминация к
 """
 import sys, glob, os
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageFilter, ImageOps
 from scipy import ndimage
 from rembg import remove, new_session
+
+MIRROR = {'side-t1', 'side-t4'}   # эти рендеры пришли носом влево — зеркалим
 
 _session = None
 
@@ -22,7 +24,7 @@ def _session_get():
         _session = new_session('u2net')
     return _session
 
-def cutout(src, dst, target_w, feather=0.9):
+def cutout(src, dst, target_w, feather=0.9, mirror=False):
     im = Image.open(src).convert('RGB')
     raw = np.asarray(remove(im, session=_session_get(), post_process_mask=True)).astype(np.uint8)
     a = raw[..., 3].astype(np.float32) / 255.0
@@ -48,6 +50,8 @@ def cutout(src, dst, target_w, feather=0.9):
     alpha = np.asarray(soft).astype(np.uint8)
     out = Image.fromarray(np.dstack([clean.clip(0, 255).astype(np.uint8), alpha]), 'RGBA')
     out = out.crop(out.getbbox())
+    if mirror:
+        out = ImageOps.mirror(out)
     out = out.resize((target_w, max(1, round(out.height * target_w / out.width))), Image.LANCZOS)
     out.save(dst, optimize=True)
     return out.size
@@ -57,4 +61,4 @@ if __name__ == '__main__':
     for path in sorted(glob.glob(os.path.join(root, '..', 'assets_raw', '*.png'))):
         name = os.path.basename(path)[:-4]
         w = 760
-        print(name, cutout(path, os.path.join(root, 'assets', 'cars', f'{name}.png'), w), flush=True)
+        print(name, cutout(path, os.path.join(root, 'assets', 'cars', f'{name}.png'), w, mirror=name in MIRROR), flush=True)
