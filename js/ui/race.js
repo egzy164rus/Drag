@@ -186,6 +186,9 @@ export class RaceView {
     this.last = performance.now();
     this.acc = 0;
     this.pan = null;         // мягкий сдвиг кадра за соперником
+    this.kick = 0;           // толчок кадра на переключении
+    this.exhaust = 0;        // вспышка выхлопа
+    this.smoke = [];         // частицы дыма (живут в мировых координатах)
     this.prevV = 0;          // для наклона кузова при разгоне
     this.setGap(null);
     this.updateHudLaunch();
@@ -206,6 +209,9 @@ export class RaceView {
     if (!q) return;
     const label = { perfect: 'PERFECT', good: 'GOOD', early: 'РАНО', late: 'ПОЗДНО' }[q];
     this.flash(label, q === 'perfect' ? 'perfect' : q === 'good' ? 'launch' : 'bad');
+    // переключение — рывок: кадр дёргается, из глушителя бьёт вспышка
+    this.kick = q === 'perfect' ? 2.4 : 3.6;
+    this.exhaust = q === 'perfect' ? 0.16 : 0.26;
     if (q === 'perfect') this.buzz(12);
   }
 
@@ -370,7 +376,8 @@ export class RaceView {
    * соперник в дальней, камера едет за игроком и сдвигается, чтобы обе машины
    * оставались в кадре. Город и обочина уезжают назад с параллаксом.
    */
-  renderFrame() {
+  renderFrame(dtRaw = 0.016) {
+    const dt = Math.max(0.001, Math.min(0.05, dtRaw));
     const ctx = this.ctx;
     const W = this.W, H = this.H;
     const p = this.player;
@@ -428,7 +435,9 @@ export class RaceView {
 
     // тряска камеры на скорости — всё, что ниже горизонта, дрожит сильнее
     const vib = Math.min(1, speedKmh / 110);
-    const shakeY = Math.sin(t * 47) * vib * (isLand ? 1.7 : 2.4);
+    this.kick = (this.kick || 0) * Math.pow(0.82, dt * 60);
+    if (Math.abs(this.kick) < 0.05) this.kick = 0;
+    const shakeY = Math.sin(t * 47) * vib * (isLand ? 1.7 : 2.4) + this.kick;
     ctx.save();
     ctx.translate(0, shakeY);
 
@@ -538,6 +547,28 @@ export class RaceView {
       ctx.fillRect(x, roadBottom - hh - H * 0.012 * k, Math.max(1.5, W * 0.0016), hh);
     }
 
+    // указатели дистанции у обочины: 60 футов, 100/200/300 м — как на настоящем стрипе
+    for (const dm of [18, 100, 200, 300]) {
+      const bx = toRoadX(dm);
+      if (bx < -80 || bx > W + 80) continue;
+      const bw = H * 0.075 * k;
+      const bh = H * 0.036 * k;
+      const by = roadTop - bh * 0.55;
+      ctx.fillStyle = 'rgba(16,22,30,.9)';
+      ctx.fillRect(bx - bw / 2, by, bw, bh);
+      ctx.strokeStyle = 'rgba(200,214,232,.28)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx - bw / 2, by, bw, bh);
+      ctx.fillStyle = 'rgba(224,236,252,.62)';
+      ctx.font = `600 ${Math.max(6, bh * 0.62)}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(dm === 18 ? '60 ft' : `${dm} м`, bx, by + bh * 0.54);
+      // стойка
+      ctx.fillStyle = 'rgba(120,134,152,.35)';
+      ctx.fillRect(bx - Math.max(1, W * 0.0008), by + bh, Math.max(1, W * 0.0016), roadTop - by - bh + H * 0.004);
+    }
+
     // ---- ограждение и фонари вдоль дальней обочины ----
     const railTop = roadTop - H * 0.055 * k;
     ctx.strokeStyle = 'rgba(150,164,184,.22)';
@@ -596,6 +627,48 @@ export class RaceView {
     // ---- стартовая арка/финишная линия в мире ----
     this.drawStartGate(ctx, toRoadX(0), roadTop, laneDiv, H * k);
     this.drawFinish(ctx, toRoadX(this.distance), roadTop, H * k, roadBottom);
+
+    // ---- дым от пробуксовки: частицы живут в мировых координатах и тянутся позади ----
+    this.smoke = this.smoke || [];
+    const carHp = carH;
+    // на старте дым идёт всегда: первые ~0.7 с машина буксует даже без срыва в симуляции
+    const burnP = p ? Math.max(p.wheelspin || 0, p.t < 1.15 ? (1 - p.t / 1.15) * 0.95 : 0) : 0;
+    const spinP = burnP;
+    const spinO = this.opponent ? (this.opponent.wheelspin || 0) : 0;
+    const puff = (worldX, base, src) => {
+      if (this.smoke.length > 90) return;
+      this.smoke.push({
+        x: worldX - 0.1 - Math.random() * 1.9,
+        base,
+        r: carHp * (0.07 + Math.random() * 0.07),
+        a: Math.min(0.34, src * 0.46),
+        life: 1,
+        lift: 0,
+      });
+    };
+    if (spinP > 0.25) {
+      for (let i = 0; i < 4; i++) puff(p.x - 0.4 - i * 0.2, nearBase - carHp * 0.02 - Math.random() * carHp * 0.1, spinP);
+    }
+    if (spinO > 0.25 && this.opponent) puff(this.opponent.x - 0.4, farBase - carHp * 0.015, spinO * 0.55);
+    for (let i = this.smoke.length - 1; i >= 0; i--) {
+      const sm = this.smoke[i];
+      sm.life -= dt * 1.0;
+      sm.r += carHp * dt * 0.95;
+      sm.x -= dt * 3.4;
+      if (sm.life <= 0) { this.smoke.splice(i, 1); continue; }
+      const sx = toX(sm.x);
+      if (sx < -120 || sx > W + 120) continue;
+      const rad = sm.r;
+      const cy2 = sm.base - rad * 0.3 - (1 - sm.life) * carHp * 0.42;
+      const g2 = ctx.createRadialGradient(sx, cy2, 0, sx, cy2, rad);
+      g2.addColorStop(0, `rgba(208,216,228,${sm.a * sm.life})`);
+      g2.addColorStop(0.55, `rgba(198,208,222,${sm.a * sm.life * 0.5})`);
+      g2.addColorStop(1, 'rgba(198,208,222,0)');
+      ctx.fillStyle = g2;
+      ctx.beginPath();
+      ctx.arc(sx, cy2, rad, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // ---- соперник в дальней полосе ----
     const shake = speed > 20 ? Math.sin(t * 26) * Math.min(2, speed / 70) : 0;
@@ -659,6 +732,34 @@ export class RaceView {
       ctx.beginPath();
       ctx.ellipse(ex, ey, carW * 0.16 * a, carH * 0.06 * a, 0, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    // ---- вспышка выхлопа на переключении ----
+    if ((this.exhaust || 0) > 0) {
+      this.exhaust = Math.max(0, this.exhaust - dt);
+      const ea = Math.min(1, this.exhaust / 0.2);
+      const ex2 = playerX - carW * 0.455;
+      const ey2 = nearBase - carH * 0.12;
+      const fg2 = ctx.createRadialGradient(ex2, ey2, 0, ex2, ey2, carH * 0.22);
+      fg2.addColorStop(0, `rgba(255,214,140,${0.85 * ea})`);
+      fg2.addColorStop(0.4, `rgba(255,138,60,${0.45 * ea})`);
+      fg2.addColorStop(1, 'rgba(255,110,40,0)');
+      ctx.fillStyle = fg2;
+      ctx.beginPath();
+      ctx.arc(ex2, ey2, carH * 0.22, 0, Math.PI * 2);
+      ctx.fill();
+      // отсвет на асфальте
+      ctx.save();
+      ctx.translate(ex2 - carW * 0.02, nearBase + carH * 0.01);
+      ctx.scale(1.7, 0.35);
+      const pg2 = ctx.createRadialGradient(0, 0, 0, 0, 0, carW * 0.14);
+      pg2.addColorStop(0, `rgba(255,168,90,${0.4 * ea})`);
+      pg2.addColorStop(1, 'rgba(255,150,70,0)');
+      ctx.fillStyle = pg2;
+      ctx.beginPath();
+      ctx.arc(0, 0, carW * 0.14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
 
     // ---- пыль и мелкий мусор из-под задних колёс ----
@@ -869,6 +970,22 @@ export class RaceView {
     ctx.beginPath();
     ctx.ellipse(cx, baseY - h * 0.01, w * 0.52, Math.max(4, h * 0.075), 0, 0, Math.PI * 2);
     ctx.fill();
+
+    // контактные пятна под колёсами: держат машину на асфальте
+    for (const fx2 of [0.195, 0.785]) {
+      const wx2 = x + w * fx2;
+      const cg = ctx.createRadialGradient(wx2, baseY, 0, wx2, baseY, w * 0.085);
+      cg.addColorStop(0, `rgba(0,0,0,${isFar ? 0.5 : 0.66})`);
+      cg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = cg;
+      ctx.save();
+      ctx.translate(wx2, baseY);
+      ctx.scale(1.35, 0.42);
+      ctx.beginPath();
+      ctx.arc(0, 0, w * 0.085, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
 
     // ---- фары: конус света вперёд (все спрайты профиля смотрят вправо) ----
     if (fx.lights !== false) {
