@@ -695,6 +695,19 @@ function wire() {
   nitroPad.addEventListener('pointerup', () => nitroPad.classList.remove('pressed'));
   window.addEventListener('pointerdown', primeAudio, { once: true });
 
+  // iOS/Safari: долгое нажатие на лапку не должно открывать меню «выделить/скопировать»
+  const noCallout = (e) => {
+    if (e.target.closest?.('.pad, .dash, #screen-race, #race-canvas')) e.preventDefault();
+  };
+  document.addEventListener('contextmenu', noCallout);
+  document.addEventListener('selectstart', (e) => {
+    if (e.target.closest?.('.pad, .dash, #race-canvas')) e.preventDefault();
+  });
+  // гасим «долгое нажатие» на самой сцене — иначе Safari включает лупу
+  document.addEventListener('touchstart', (e) => {
+    if (e.target.closest?.('.pad, #race-canvas') && e.touches.length > 1) e.preventDefault();
+  }, { passive: false });
+
   window.addEventListener('keyup', (e) => {
     if (e.code !== 'Space') return;
     $('pad-shift').classList.remove('pressed');

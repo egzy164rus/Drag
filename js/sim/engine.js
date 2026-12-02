@@ -91,6 +91,8 @@ export class DragSim {
     this.bogTimer = 0;         // провал после раннего переключения
     this.launchTimer = 0;
     this.nitroLeft = this.modifiers.nitroSeconds ?? 2.2;
+    this.nitroMax = this.nitroLeft;          // полный баллон
+    this.nitroRegen = 0.06;                  // медленная подпитка, %/с
     this.nitroActive = 0;
     this.launchQuality = launchQuality;
     this.shifts = [];          // {quality, t}
@@ -148,16 +150,27 @@ export class DragSim {
   }
 
   fireNitro() {
-    if (this.nitroLeft <= 0.1 || this.nitroActive > 0) return false;
-    this.nitroActive = Math.max(0.8, (this.modifiers.nitroSeconds ?? 2.2) * 0.8);
+    // баллон не «выливался» одним нажатием: короткий импульс, а не весь заряд
+    if (this.nitroLeft <= 0.85 || this.nitroActive > 0) return false;
+    this.nitroActive = Math.min(1.15, this.nitroLeft);
     return true;
   }
 
   /** Один тик. input = {shift, nitro} — для игрока; null = автопилот. */
   step(input) {
-    if (this.finished) return;
     const c = this.car;
     const dt = DT;
+    if (this.finished) {
+      // за финишем — накатом: тяги нет, только сопротивление воздуха и качение
+      const drag0 = 0.5 * RHO * c.cd * c.area * this.v * this.v;
+      const roll0 = ROLL_RES * c.mass * G;
+      this.v = Math.max(0, this.v + ((-drag0 - roll0) / c.mass) * dt);
+      this.x += this.v * dt;
+      this.t += dt;
+      this.rpm = Math.max(IDLE_RPM, this.rpm * 0.994);
+      this.wheelspin = Math.max(0, this.wheelspin - dt * 2);
+      return { powerHp: 0 };
+    }
     const drive = c.drive;
 
     // --- автопилот (ИИ-соперник) ---
@@ -177,7 +190,7 @@ export class DragSim {
           this.shift();
         }
       }
-      if (this.t > 1.1 && this.nitroLeft > 0 && this.nitroActive <= 0 && Math.random() < 0.5) this.fireNitro();
+      if (this.t > 1.1 && this.nitroLeft >= 1.2 && this.nitroActive <= 0 && Math.random() < 0.5) this.fireNitro();
     } else if (input) {
       if (input.shift) this.shift();
       if (input.nitro) this.fireNitro();
@@ -204,8 +217,9 @@ export class DragSim {
       this.nitroLeft -= dt;
       nitroMul = this.modifiers.nitroMul ?? 1.28;
       rpm = Math.min(c.redline * 1.02, rpm * 1.02);
-    } else if (this.nitroLeft > 0 && !this.driver) {
-      // пассивной зарядки нет — нитро тратится только по тапу
+    } else if (this.nitroLeft < this.nitroMax) {
+      // медленная подпитка баллона между впрысками
+      this.nitroLeft = Math.min(this.nitroMax, this.nitroLeft + this.nitroRegen * dt);
     }
     this.rpm = Math.min(rpm, c.redline * 1.03);
 

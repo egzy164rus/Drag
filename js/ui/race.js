@@ -357,7 +357,7 @@ export class RaceView {
       return;
     }
 
-    if (this.phase === 'racing') {
+    if (this.phase === 'racing' || this.phase === 'done') {
       this.acc += dtMs / 1000;
       let guard = 0;
       while (this.acc >= DT && guard < 6) {
@@ -365,12 +365,12 @@ export class RaceView {
         this.opponent.step(null);
         this.acc -= DT;
         guard++;
-        if (this.player.finished) break;
       }
       this.updateHud();
       engineRpm(this.player.rpmNorm);
       burnout(this.player.wheelspin || 0);
-      if (this.player.finished) {
+      if (this.phase === 'racing' && this.player.finished) {
+        // линию пересекли — но камера и машина продолжают катиться
         this.playerResult = this.player;
         this.phase = 'done';
         this.finishedAt = now;

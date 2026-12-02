@@ -44,6 +44,11 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
 html, body {
+  /* Safari/iOS: долгое нажатие не должно выделять текст и вызывать «выдвижение» */
+  -webkit-user-select: none; -moz-user-select: none; user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
   margin: 0;
   height: 100%;
   height: 100dvh;
@@ -553,6 +558,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
 
 /* тахометр */
 .tachometer {
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
   position: relative; z-index: 2;
   position: absolute; left: 50%; bottom: -84%;
   transform: translateX(-50%);
@@ -627,6 +633,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
 /* ---------- лапки-стики по бокам панели (как на руле) ---------- */
 .pad {
   pointer-events: auto; position: relative; cursor: pointer;
+  touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
   width: clamp(64px, 9.6vh, 80px); height: clamp(112px, 19vh, 142px);
   margin-bottom: 2px;
   border: 0; padding: 0; background: none;
@@ -1009,4 +1016,14 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+/* поля ввода остаются выделяемыми */
+input, textarea, [contenteditable] {
+  -webkit-user-select: text; -moz-user-select: text; user-select: text;
+  -webkit-touch-callout: default;
+}
+/* сама сцена заезда и лапки: никаких меню по долгому тапу */
+#screen-race, #race-canvas, .dash, .pad, .dash-plate {
+  -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
 }
