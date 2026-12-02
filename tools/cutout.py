@@ -56,5 +56,5 @@ if __name__ == '__main__':
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     for path in sorted(glob.glob(os.path.join(root, '..', 'assets_raw', '*.png'))):
         name = os.path.basename(path)[:-4]
-        w = 640 if name.startswith('rear') else 760
+        w = 760
         print(name, cutout(path, os.path.join(root, 'assets', 'cars', f'{name}.png'), w), flush=True)

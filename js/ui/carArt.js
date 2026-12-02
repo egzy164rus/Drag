@@ -1,15 +1,15 @@
 // Фотореалистичные рендеры автомобилей.
-// Один класс кузова = пара спрайтов: rear (вид строго сзади — заезд) и hero (3/4 спереди — гараж).
+// Один класс кузова = пара спрайтов: side (профиль — заезд) и hero (3/4 спереди — гараж).
 // Исходники — студийные рендеры 1408×768 (assets_raw), вырезка и сжатие — tools/cutout.py.
 
 const BASE = 'assets/cars/';
 
 export const ART = {
-  retro: { rear: 'rear-t1.webp', hero: 'hero-t1.webp', label: 'Ретро-седан' },
-  hatch: { rear: 'rear-t2.webp', hero: 'hero-t2.webp', label: 'Хот-хэтч' },
-  sedan: { rear: 'rear-t3.webp', hero: 'hero-t3.webp', label: 'Спорт-седан' },
-  muscle: { rear: 'rear-t4.webp', hero: 'hero-t4.webp', label: 'Маслкар' },
-  hyper: { rear: 'rear-t5.webp', hero: 'hero-t5.webp', label: 'Гиперкар' },
+  retro: { side: 'side-t1.webp', hero: 'hero-t1.webp', label: 'Ретро-седан' },
+  hatch: { side: 'side-t2.webp', hero: 'hero-t2.webp', label: 'Хот-хэтч' },
+  sedan: { side: 'side-t3.webp', hero: 'hero-t3.webp', label: 'Спорт-седан' },
+  muscle: { side: 'side-t4.webp', hero: 'hero-t4.webp', label: 'Маслкар' },
+  hyper: { side: 'side-t5.webp', hero: 'hero-t5.webp', label: 'Гиперкар' },
 };
 
 // Класс кузова по умолчанию для каждого тира — страховка, если у машины нет явного класса.
@@ -48,7 +48,7 @@ const BY_CAR = {
   spectre: 'hyper',
 };
 
-const images = new Map(); // 'rear:retro' → HTMLImageElement | null
+const images = new Map(); // 'side:retro' → HTMLImageElement | null
 const night = new Map();  // 'retro' → canvas с ночным грейдингом
 
 export function artOf(car) {
@@ -72,7 +72,7 @@ function loadOne(src) {
 }
 
 /** Предзагрузка спрайтов. Возвращает Promise, резолвится даже при сбое сети (fallback — вектор). */
-export async function loadArt(classes = Object.keys(ART), views = ['hero', 'rear']) {
+export async function loadArt(classes = Object.keys(ART), views = ['hero', 'side']) {
   await Promise.all(
     classes.flatMap((cls) =>
       views.map(async (view) => {
@@ -90,13 +90,13 @@ export function artImage(cls, view = 'hero') {
 }
 
 /**
- * Спрайт заднего вида с ночным грейдингом под сцену заезда.
+ * Спрайт профиля с ночным грейдингом под сцену заезда.
  * Готовится один раз на класс и кешируется в offscreen-канвасе (стоимость кадра — один drawImage).
  */
 export function raceSprite(cls) {
   const key = cls;
   if (night.has(key)) return night.get(key);
-  const img = artImage(cls, 'rear');
+  const img = artImage(cls, 'side');
   if (!img) return null;
 
   const c = document.createElement('canvas');
