@@ -277,6 +277,7 @@ export class RaceView {
     this.els.speed.textContent = '0';
     this.els.gear.textContent = 'N';
     this.els.dist.style.width = '0%';
+    if (this.els.time) this.els.time.textContent = '0.00';
     this.setNitro(1);
     this.els.nitroPad?.classList.remove('dead');
   }
@@ -290,6 +291,7 @@ export class RaceView {
     this.els.speed.textContent = Math.round(p.speedKmh);
     this.els.gear.textContent = p.gear + 1;
     this.els.dist.style.width = `${Math.min(100, (p.x / this.distance) * 100)}%`;
+    if (this.els.time) this.els.time.textContent = (p.finishTime ?? p.t).toFixed(2);
     const maxN = this.opts.playerSpec.mods.nitroSeconds ?? 2.2;
     this.setNitro(Math.max(0, Math.min(1, p.nitroLeft / maxN)));
     this.els.nitroPad?.classList.toggle('dead', p.nitroLeft <= 0.1);
@@ -509,7 +511,7 @@ export class RaceView {
       const baseY = playerY - 14 * carScale;
       const y = norm < 0 ? lerp(baseY, H + 26, -norm / 0.55) : lerp(baseY, horizon + 30, norm);
       const scale = carScale * lerp(0.86, 0.22, Math.max(0, norm));
-      const cx = W / 2 - Math.min(W * 0.16, 165) * (carScale / 1.5);
+      const cx = W / 2 + Math.min(W * 0.16, 165) * (carScale / 1.5);
       const tooFarBehind = gap < -22;
       if (!tooFarBehind && y > horizon + 6) this.drawCar(ctx, cx, y, scale, this.opts.opponentSpec, true);
     }
@@ -530,7 +532,8 @@ export class RaceView {
     }
 
     const shake = v > 20 ? Math.sin(t * 26) * Math.min(2.2, v / 60) : 0;
-    const playerX = W / 2 + Math.min(W * 0.05, 54) * (carScale / 1.5);
+    // композиция как в жанре: своя машина слева от центра, соперник — справа и впереди
+    const playerX = W / 2 - Math.min(W * 0.05, 54) * (carScale / 1.5);
     this.drawCar(ctx, playerX, playerY + shake, carScale, this.opts?.playerSpec, false);
 
     // вспышка нитро из выхлопа
@@ -607,8 +610,8 @@ export class RaceView {
     ctx.scale(1, 0.42);
     for (const sx of [-0.33, 0.33]) {
       const rg = ctx.createRadialGradient(w * sx, 0, 0, w * sx, 0, w * 0.26);
-      rg.addColorStop(0, `rgba(255,58,40,${0.30 * glow})`);
-      rg.addColorStop(0.5, `rgba(255,48,32,${0.12 * glow})`);
+      rg.addColorStop(0, `rgba(255,58,40,${0.22 * glow})`);
+      rg.addColorStop(0.5, `rgba(255,48,32,${0.09 * glow})`);
       rg.addColorStop(1, 'rgba(255,48,32,0)');
       ctx.fillStyle = rg;
       ctx.beginPath();

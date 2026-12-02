@@ -3,7 +3,7 @@ import { CARS, carById, carsByTier } from './data/cars.js';
 import { CAREERS, careerById } from './data/careers.js';
 import { RaceView } from './ui/race.js';
 import { carSvg } from './ui/carSvg.js';
-import { artOf, artImage, loadArt } from './ui/carArt.js';
+import { artOf, artImage, artSrc, loadArt } from './ui/carArt.js';
 import { simulateRace } from './sim/engine.js';
 import {
   PARTS, MAX_STAGE, newSave, readSave, writeSave, clearSave,
@@ -374,6 +374,7 @@ const raceEls = {
   dist: $('dist-fill'),
   nitroPad: $('pad-nitro'),
   gap: $('hud-gap'),
+  time: $('hud-time'),
   flash: $('race-flash'),
   needle: $('tach-needle'),
   zone: $('tach-zone'),
@@ -452,43 +453,161 @@ function onRaceFinish(r) {
 }
 
 // ============ ДИЛЕРШИП ============
-function renderDealer() {
-  const s = app.save;
-  $('d-cash').textContent = s.cash.toLocaleString('ru-RU');
-  const grid = $('dealer-grid');
-  grid.innerHTML = '';
-  const maxTier = Math.max(...s.cars.map((c) => carById(c.carId).tier));
+// ---- Дилершип: шоурум с витриной, статами, ценой и лентой машин тира ----
+const dealer = { tier: 1, index: 0 };
 
-  for (const car of CARS.filter((c) => !c.locked && c.tier <= maxTier + 1)) {
-    const ownedAlready = s.cars.some((c) => c.carId === car.id);
-    const el = document.createElement('div');
-    el.className = 'dealer-item';
-    el.innerHTML = `
-      <div>
-        <div class="dealer-name">${car.name} <span class="pill" style="font-size:8.5px">тир ${car.tier}</span></div>
-        <div class="dealer-sub">${car.archetype} · ${driveLabel(car.drive)} · ${car.powerHp} л.с.</div>
-      </div>
-      ${ownedAlready
-        ? '<div class="dealer-owned">в гараже</div>'
-        : `<button class="dealer-buy" ${s.cash < car.price ? 'disabled' : ''}>$${fmtMoney(car.price)}</button>`}`;
-    if (!ownedAlready) {
-      el.querySelector('button').onclick = () => {
-        if (s.cash < car.price) { toast('Не хватает денег', 'warn'); return; }
-        s.cash -= car.price;
-        s.cars.push({
-          carId: car.id,
-          upgrades: Object.fromEntries(PARTS.map((p) => [p.id, 0])),
-          tuned: { nitro: 0.5, drive: 0.5, tire: 0.5 },
-        });
-        s.activeCarId = car.id;
-        writeSave(s);
-        renderDealer();
-        renderGarage();
-        toast(`${car.name} — в гараже`, 'ok');
-      };
-    }
-    grid.appendChild(el);
+function dealerPool(tier) {
+  const s = app.save;
+  const maxTier = Math.max(...s.cars.map((c) => carById(c.carId).tier));
+  return CARS.filter((c) => !c.locked && c.tier === tier && c.tier <= maxTier + 1);
+}
+
+function stockSpec(car) {
+  return specFor({
+    carId: car.id,
+    upgrades: Object.fromEntries(PARTS.map((p) => [p.id, 0])),
+    tuned: { nitro: 0.5, drive: 0.5, tire: 0.5 },
+  }, app.career);
+}
+
+function dealerOpenedTiers() {
+  const s = app.save;
+  const maxTier = Math.max(...s.cars.map((c) => carById(c.carId).tier));
+  return [1, 2, 3, 4, 5].filter((t) => t <= maxTier + 1);
+}
+
+function renderDealer(tier) {
+  const s = app.save;
+  if (!s) return;
+  $('d-cash').textContent = s.cash.toLocaleString('ru-RU');
+
+  const tiers = dealerOpenedTiers();
+  if (tier !== undefined) dealer.tier = tier;
+  if (!tiers.includes(dealer.tier)) dealer.tier = tiers[0];
+
+  // табы тиров
+  $('dlr-tabs').innerHTML = `
+    <span class="dlr-tabs-label">Тир</span>
+    ${tiers.map((t) => `<button class="dlr-tab${t === dealer.tier ? ' is-on' : ''}" data-tier="${t}">Т${t}</button>`).join('')}
+    <span class="dlr-tabs-hint">Машины открываются с ростом гаража</span>`;
+  $('dlr-tabs').querySelectorAll('.dlr-tab').forEach((b) => {
+    b.onclick = () => { dealer.tier = Number(b.dataset.tier); dealer.index = 0; renderDealer(); };
+  });
+
+  const pool = dealerPool(dealer.tier);
+  if (!pool.length) return;
+  dealer.index = Math.max(0, Math.min(pool.length - 1, dealer.index));
+  const car = pool[dealer.index];
+  const owned = s.cars.some((c) => c.carId === car.id);
+  const isActive = s.activeCarId === car.id;
+
+  // шоурум
+  const wrap = $('dlr-visual');
+  wrap.innerHTML = '';
+  const img = document.createElement('img');
+  img.className = 'car-hero';
+  img.src = artSrc(artOf(car), 'hero');
+  img.alt = car.name;
+  img.draggable = false;
+  wrap.appendChild(img);
+
+  $('dlr-name').textContent = car.name;
+  $('dlr-chips').innerHTML = `
+    <span class="pill pill--amber">Тир ${car.tier}</span>
+    <span class="pill pill--teal">${driveLabel(car.drive)}</span>
+    <span class="pill">${car.archetype}</span>`;
+  $('dlr-note').textContent = car.note;
+  $('dlr-index').textContent = dealer.index + 1;
+  $('dlr-total').textContent = pool.length;
+
+  // статы: сток против твоей машины
+  const cur = specFor(activeOwned(), app.career);
+  const curTime = simulateRace(cur, { distance: 402, launchQuality: 1 }).time;
+  const spec = stockSpec(car);
+  const t402 = simulateRace(spec, { distance: 402, launchQuality: 1 }).time;
+  const ref = refsFor(spec);
+  $('dlr-stats').innerHTML = [
+    dlrStatRow('Мощность', spec.powerHp, ref.power, `${spec.powerHp} л.с.`, spec.powerHp - cur.powerHp, 0),
+    dlrStatRow('Масса', spec.mass, ref.mass, `${spec.mass} кг`, spec.mass - cur.mass, 0, true),
+    dlrStatRow('Сцепление', spec.gripMu, ref.grip, spec.gripMu.toFixed(2), spec.gripMu - cur.gripMu, 2),
+    dlrStatRow('1/4 мили', 100 - (t402 - 6) * 6.5, 100, `${t402.toFixed(2)} с`, t402 - curTime, 2, true),
+  ].join('');
+
+  // цена и кнопка
+  $('dlr-price').textContent = `$${fmtMoney(car.price)}`;
+  const buy = $('dlr-buy');
+  if (isActive) {
+    buy.textContent = 'В гараже';
+    buy.disabled = true;
+    buy.className = 'btn btn-ghost dlr-buy-btn';
+  } else if (owned) {
+    buy.textContent = 'Сделать активной';
+    buy.disabled = false;
+    buy.className = 'btn btn-ghost dlr-buy-btn';
+  } else {
+    const afford = s.cash >= car.price;
+    buy.textContent = afford ? 'Купить' : 'Не хватает денег';
+    buy.disabled = !afford;
+    buy.className = `btn ${afford ? 'btn-primary' : 'btn-ghost'} dlr-buy-btn`;
   }
+  buy.onclick = () => {
+    if (owned) {
+      s.activeCarId = car.id;
+      writeSave(s);
+      renderDealer();
+      renderGarage();
+      toast(`${car.name} — активная машина`, 'ok');
+      return;
+    }
+    if (s.cash < car.price) { toast('Не хватает денег', 'warn'); return; }
+    s.cash -= car.price;
+    s.cars.push({
+      carId: car.id,
+      upgrades: Object.fromEntries(PARTS.map((p) => [p.id, 0])),
+      tuned: { nitro: 0.5, drive: 0.5, tire: 0.5 },
+    });
+    s.activeCarId = car.id;
+    writeSave(s);
+    renderDealer();
+    renderGarage();
+    toast(`${car.name} — в гараже`, 'ok');
+  };
+
+  // лента машин тира
+  $('dlr-strip').innerHTML = pool.map((c, i) => {
+    const own = s.cars.some((x) => x.carId === c.id);
+    const active = s.activeCarId === c.id;
+    return `<button class="dlr-tile${i === dealer.index ? ' is-on' : ''}${active ? ' is-active-car' : ''}" data-i="${i}">
+      <img src="${artSrc(artOf(c), 'hero')}" alt="" loading="lazy" draggable="false">
+      <span class="dlr-tile-name">${c.name}</span>
+      <span class="dlr-tile-price">${active ? 'в гараже' : own ? 'куплена' : `$${fmtMoney(c.price)}`}</span>
+    </button>`;
+  }).join('');
+  $('dlr-strip').querySelectorAll('.dlr-tile').forEach((el) => {
+    el.onclick = () => { dealer.index = Number(el.dataset.i); renderDealer(); };
+  });
+
+  const step = (d) => { dealer.index = (dealer.index + d + pool.length) % pool.length; renderDealer(); };
+  $('dlr-prev').onclick = () => step(-1);
+  $('dlr-next').onclick = () => step(1);
+}
+
+/**
+ * Строка характеристики в дилершипе: бар + значение + дельта к текущей машине.
+ * invert=true — меньше значит лучше (масса, время), такая дельта красится в зелёный.
+ */
+function dlrStatRow(name, value, max, label, delta = 0, digits = 0, invert = false) {
+  const pct = Math.max(4, Math.min(100, (value / max) * 100));
+  const good = invert ? delta < 0 : delta > 0;
+  const shown = Math.abs(delta) >= (digits ? 0.005 : 0.5);
+  const tag = shown
+    ? `<em class="${good ? 'dlr-good' : 'dlr-bad'}">${delta > 0 ? '+' : '−'}${Math.abs(delta).toFixed(digits)}</em>`
+    : '';
+  return `<div class="stat-row">
+    <span class="stat-name">${name}</span>
+    <span class="stat-track"><i class="stat-fill${invert ? ' stat-fill--amber' : ''}" style="width:${pct}%"></i></span>
+    <span class="stat-val">${label}${tag}</span>
+  </div>`;
 }
 
 // ============ СОБЫТИЯ ============
@@ -501,7 +620,12 @@ function wire() {
     const h = simulateRace(spec, { distance: 804, launchQuality: 1 });
     toast(`Стенд: ${q.time.toFixed(2)} с / ${h.time.toFixed(2)} с · ${Math.round(h.topSpeedKmh)} км/ч`);
   };
-  $('btn-dealer').onclick = () => { renderDealer(); showScreen('dealer'); };
+  $('btn-dealer').onclick = () => {
+    dealer.tier = carById(activeOwned().carId).tier;
+    dealer.index = 0;
+    renderDealer();
+    showScreen('dealer');
+  };
   $('btn-dealer-back').onclick = () => { renderGarage(); showScreen('garage'); };
   $('btn-result-ok').onclick = () => { app.race.stop(); renderGarage(); showScreen('garage'); };
   $('btn-fs').onclick = () => toggleFullscreen();

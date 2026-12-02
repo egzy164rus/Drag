@@ -452,6 +452,12 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
   border: 1px solid rgba(36, 211, 198, .28); backdrop-filter: blur(8px);
 }
 .hud-gap.behind { color: #ffc8a1; border-color: rgba(255, 138, 43, .35); }
+.hud-time {
+  position: absolute; right: max(16px, env(safe-area-inset-right)); top: max(14px, env(safe-area-inset-top));
+  display: flex; align-items: baseline; gap: 3px; text-shadow: 0 2px 18px rgba(0, 0, 0, .9);
+}
+.hud-time b { font-family: var(--font-num); font-size: clamp(16px, 3.6vh, 24px); font-weight: 700; color: #eef8ff; }
+.hud-time span { font-family: var(--font-num); font-size: 9px; letter-spacing: 1.4px; color: var(--txt-mute); }
 
 /* тахометр */
 .tachometer {
@@ -564,28 +570,76 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
 .result-payout { font-family: var(--font-num); font-size: clamp(22px, 5.4vh, 30px); font-weight: 700; color: #8ef7b6; margin: 14px 0 18px; text-shadow: 0 0 30px rgba(58, 215, 127, .55); }
 
 /* ---------- ДИЛЕРШИП ---------- */
-.dealer-grid { display: flex; flex-direction: column; gap: 9px; padding-bottom: 12px; overflow-y: auto; }
-.dealer-item {
-  display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center;
-  padding: 12px 14px; border-radius: var(--r-lg);
-  border: 1px solid var(--line); background: var(--glass);
-  box-shadow: var(--shadow-1), inset 0 1px 0 rgba(255, 255, 255, .05);
-  transition: border-color .18s, transform .18s;
-  animation: cardIn .45s cubic-bezier(.2, .85, .25, 1) both;
+/* как в жанре: шоурум с машиной на подиуме, характеристиками, ценой и лентой моделей */
+.dlr-tabs { display: flex; align-items: center; gap: 6px; margin: 2px 0 8px; flex: none; }
+.dlr-tabs-label {
+  font-family: var(--font-num); font-size: 9px; letter-spacing: 2px; text-transform: uppercase;
+  color: var(--txt-mute); margin-right: 2px;
 }
-.dealer-item:hover { border-color: var(--line-2); transform: translateY(-2px); }
-.dealer-name { font-size: 13.5px; font-weight: 600; }
-.dealer-sub { font-size: 10.5px; color: var(--txt-mute); margin-top: 3px; }
-.dealer-buy {
-  font-family: var(--font-num); font-size: 12px; font-weight: 700; padding: 10px 14px; border-radius: var(--r-md);
-  color: #8ef7b6; border: 1px solid rgba(58, 215, 127, .35);
-  background: linear-gradient(180deg, rgba(58, 215, 127, .16), rgba(58, 215, 127, .05));
-  cursor: pointer; transition: filter .18s, transform .1s;
+.dlr-tab {
+  font-family: var(--font-num); font-size: 11px; letter-spacing: 1px; padding: 5px 13px; border-radius: 999px;
+  color: var(--txt-dim); border: 1px solid var(--line-2); background: rgba(255, 255, 255, .04);
+  cursor: pointer; transition: color .18s, background .18s, border-color .18s;
 }
-.dealer-buy:hover:not(:disabled) { filter: brightness(1.18); }
-.dealer-buy:disabled { color: #4f5c6e; border-color: var(--line); background: rgba(255, 255, 255, .03); cursor: not-allowed; }
-.dealer-owned { font-family: var(--font-num); font-size: 10.5px; color: var(--txt-mute); }
-.dealer-back { margin-top: auto; }
+.dlr-tab:hover { border-color: rgba(36, 211, 198, .45); color: #dff; }
+.dlr-tab.is-on {
+  color: #1a0f04; font-weight: 700; border-color: transparent;
+  background: linear-gradient(180deg, #ffb066, var(--amber));
+  box-shadow: 0 6px 18px rgba(255, 138, 43, .28);
+}
+.dlr-tabs-hint { margin-left: auto; font-size: 10px; color: var(--txt-mute); opacity: .75; }
+
+.dlr { display: grid; grid-template-columns: 1.16fr 1fr; gap: 11px; flex: 1; min-height: 0; }
+.dlr-stage { position: relative; padding: 0; overflow: hidden; }
+.dlr-stage .car-stage { position: absolute; inset: 0; height: auto; border-radius: inherit; }
+.dlr-arrow {
+  position: absolute; top: 50%; transform: translateY(-50%); z-index: 3;
+  width: 34px; height: 56px; display: grid; place-items: center; font-size: 22px; line-height: 1;
+  color: #cdeff7; border: 1px solid var(--line-2); border-radius: 10px;
+  background: rgba(9, 14, 20, .62); backdrop-filter: blur(8px); cursor: pointer; transition: .18s;
+}
+.dlr-arrow:hover { color: #fff; border-color: rgba(36, 211, 198, .6); background: rgba(15, 32, 40, .8); }
+.dlr-prev { left: 10px; }
+.dlr-next { right: 10px; }
+.dlr-count {
+  position: absolute; right: 12px; bottom: 9px; z-index: 3;
+  font-family: var(--font-num); font-size: 10px; color: var(--txt-mute);
+}
+.dlr-count b { color: var(--txt); }
+
+.dlr-info { display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+.dlr-head h2 { font-size: clamp(15px, 3.4vh, 22px); }
+.dlr-stats { margin-top: 1px; }
+.dlr-info .car-note {
+  margin: 2px 0 0; font-size: 10.5px; line-height: 1.4; flex: none; overflow: hidden;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+}
+.dlr-buy { display: flex; align-items: center; gap: 10px; margin-top: auto; padding-top: 6px; }
+.dlr-price { display: flex; flex-direction: column; min-width: 88px; }
+.dlr-price span { font-size: 9px; letter-spacing: 1.6px; text-transform: uppercase; color: var(--txt-mute); }
+.dlr-price b { font-family: var(--font-num); font-size: clamp(16px, 3.2vh, 21px); color: #fff; }
+.dlr-buy-btn { flex: 1; justify-content: center; }
+.dlr-good { color: #3ad77f; }
+.dlr-bad { color: var(--amber); }
+.stat-val .dlr-good, .stat-val .dlr-bad { color: inherit; }
+.stat-val em.dlr-good { color: #3ad77f; }
+.stat-val em.dlr-bad { color: var(--amber); }
+
+.dlr-strip { display: flex; gap: 8px; margin-top: 10px; overflow-x: auto; overflow-y: hidden; flex: none; padding-bottom: 2px; }
+.dlr-tile {
+  flex: 0 0 auto; width: 134px; padding: 6px 7px 7px; display: flex; flex-direction: column; gap: 1px;
+  border-radius: var(--r-md); border: 1px solid var(--line); background: rgba(255, 255, 255, .03);
+  cursor: pointer; text-align: left; transition: .18s;
+}
+.dlr-tile img { width: 100%; height: 42px; object-fit: contain; margin-bottom: 2px; }
+.dlr-tile-name { font-size: 10px; color: var(--txt-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dlr-tile-price { font-family: var(--font-num); font-size: 10px; color: #9df3ec; }
+.dlr-tile:hover { border-color: var(--line-2); transform: translateY(-1px); }
+.dlr-tile.is-on {
+  border-color: rgba(36, 211, 198, .6); background: rgba(36, 211, 198, .09);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+.dlr-tile.is-active-car .dlr-tile-price { color: var(--amber); }
 
 /* ---------- ТОСТЫ ---------- */
 .toast-stack {
@@ -625,7 +679,12 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
     left: 12px; right: 12px; border-radius: 12px;
     border: 1px solid rgba(255, 138, 43, .35);
     background: rgba(16, 12, 8, .94);
+    /* плашка-подсказка не должна перехватывать тапы по кнопкам под ней */
+    pointer-events: none;
   }
+  .rotate-close { pointer-events: auto; }
+  /* и не должна перекрывать нижние действия — оставляем под неё место */
+  #screen-garage, #screen-career, #screen-dealer { padding-bottom: calc(58px + env(safe-area-inset-bottom)); }
   .ambient-grid { opacity: .2; }
   /* портрет: панели натуральной высоты, скроллится сам экран */
   .garage-grid { display: flex; flex-direction: column; flex: 0 0 auto; }
@@ -635,6 +694,11 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
   .toast-stack { bottom: calc(82px + env(safe-area-inset-bottom)); }
   /* портрет: тахометр уходит в верхнюю часть кадра — там пустое небо, он не спорит с падами и машиной */
   .tachometer { width: 128px; bottom: auto; top: calc(46px + env(safe-area-inset-top)); opacity: .92; }
+  /* дилершип в портрете: витрина сверху, характеристики под ней */
+  .dlr { grid-template-columns: 1fr; align-items: start; align-content: start; }
+  .dlr-stage { min-height: 190px; }
+  .dlr-info .car-note { -webkit-line-clamp: 3; }
+  .dlr-tabs-hint { display: none; }
 }
 
 /* ================= АЛЬБОМНЫЙ РЕЖИМ ================= */
@@ -714,6 +778,8 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
   .car-note { display: none; }
   .chips-row .pill:nth-child(3) { display: none; }
   .stat-list { gap: 4px; margin-top: 6px; }
+  .dlr-info .car-note { display: block; }
+  .dlr-price span { display: none; }
   .tune { gap: 5px; }
   .predict .box { padding: 4px 6px; }
   .predict .k { font-size: 7.5px; }

@@ -137,6 +137,8 @@
 
       <div class="hud-gap" id="hud-gap">—</div>
 
+      <div class="hud-time"><b id="hud-time">0.00</b><span>с</span></div>
+
       <div class="tachometer" id="tach">
         <svg class="tach-svg" viewBox="0 0 200 122" aria-hidden="true">
           <defs>
@@ -188,10 +190,41 @@
     <header class="topbar">
       <div class="brand">DRAG<b>PROTO</b></div>
       <div class="topbar-title">Дилершип</div>
-      <div class="wallet"><span class="chip chip-cash"><i class="ic-cash"></i><span id="d-cash">0</span></span></div>
+      <div class="wallet">
+        <span class="chip chip-cash"><i class="ic-cash"></i><span id="d-cash">0</span></span>
+        <button class="icon-btn" id="btn-dealer-back" aria-label="В гараж">←</button>
+      </div>
     </header>
-    <div class="dealer-grid" id="dealer-grid"></div>
-    <button class="btn btn-ghost dealer-back" id="btn-dealer-back">← Назад в гараж</button>
+
+    <div class="dlr-tabs" id="dlr-tabs"></div>
+
+    <div class="dlr">
+      <div class="panel dlr-stage">
+        <div class="car-stage dlr-car-stage">
+          <div class="stage-spot"></div>
+          <div class="car-wrap" id="dlr-visual"></div>
+          <div class="stage-floor"></div>
+        </div>
+        <button class="dlr-arrow dlr-prev" id="dlr-prev" aria-label="Предыдущая машина">‹</button>
+        <button class="dlr-arrow dlr-next" id="dlr-next" aria-label="Следующая машина">›</button>
+        <div class="dlr-count"><b id="dlr-index">1</b> / <span id="dlr-total">1</span></div>
+      </div>
+
+      <div class="panel dlr-info">
+        <div class="dlr-head">
+          <h2 id="dlr-name">—</h2>
+          <div class="chips-row" id="dlr-chips"></div>
+        </div>
+        <div class="stat-list dlr-stats" id="dlr-stats"></div>
+        <p class="car-note" id="dlr-note"></p>
+        <div class="dlr-buy">
+          <div class="dlr-price"><span>Цена</span><b id="dlr-price">$0</b></div>
+          <button class="btn btn-primary dlr-buy-btn" id="dlr-buy">Купить</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="dlr-strip" id="dlr-strip"></div>
   </section>
 
   <div class="toast-stack" id="toasts" aria-live="polite"></div>
