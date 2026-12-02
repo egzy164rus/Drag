@@ -1,4 +1,5 @@
 // Экран заезда: ночная трасса, премиальный рендер на Canvas 2D + HUD в DOM.
+import { engineStart, engineRpm, engineStop, burnout, screechStop } from './audio.js';
 import { setSeg } from './seg.js';
 import { DragSim, DT, LAUNCH_ZONE } from '../sim/engine.js';
 import { artOf, raceSprite } from './carArt.js';
@@ -247,6 +248,7 @@ export class RaceView {
     this.setGap(null);
     this.updateHudLaunch();
     this.els.raceScreen?.classList.add('is-active');
+    engineStart();
     if (!this.raf) this.raf = requestAnimationFrame(this.loop.bind(this));
   }
 
@@ -254,6 +256,8 @@ export class RaceView {
     if (this.raf) cancelAnimationFrame(this.raf);
     this.raf = null;
     this.phase = 'idle';
+    engineStop();
+    screechStop();
   }
 
   // ---------- ВВОД ----------
@@ -309,6 +313,7 @@ export class RaceView {
 
     if (this.phase === 'launch') {
       this.launchT = Math.min(1.02, ((now - this.launchStartedAt) % 1650) / 1650 * 1.02);
+      engineRpm(0.15 + this.launchT * 0.55);
       this.updateHudLaunch();
       this.renderFrame(dtMs / 1000);
       return;
@@ -325,10 +330,14 @@ export class RaceView {
         if (this.player.finished) break;
       }
       this.updateHud();
+      engineRpm(this.player.rpmNorm);
+      burnout(this.player.wheelspin || 0);
       if (this.player.finished) {
         this.playerResult = this.player;
         this.phase = 'done';
         this.finishedAt = now;
+        engineStop();
+        screechStop();
       }
     }
 
@@ -504,11 +513,11 @@ export class RaceView {
 
     // тряска камеры на скорости — всё, что ниже горизонта, дрожит сильнее
     const vib = Math.min(1, speedKmh / 110);
-    this.kick = (this.kick || 0) * Math.pow(0.82, dt * 60);
+    // тряски экрана нет: заезд должен читаться, а не дрожать.
+    // «толчок» переключения уходит в подвеску машины, а не в камеру.
+    this.kick = (this.kick || 0) * Math.pow(0.80, dt * 60);
     if (Math.abs(this.kick) < 0.05) this.kick = 0;
-    const shakeY = Math.sin(t * 47) * vib * (isLand ? 1.7 : 2.4) + this.kick;
     ctx.save();
-    ctx.translate(0, shakeY);
 
     // ---- обочина за дорогой ----
     const verge = ctx.createLinearGradient(0, horizon, 0, roadTop);
@@ -782,7 +791,7 @@ export class RaceView {
     const accel = p ? Math.max(-9, Math.min(13, (p.v - this.prevV) / 0.016)) : 0;
     this.prevV = p ? p.v : 0;
     const pitch = Math.max(-0.018, Math.min(0.022, accel * 0.0024));
-    const bobY = Math.sin(t * 43) * carH * 0.005 * vib;
+    const bobY = Math.sin(t * 43) * carH * 0.0035 * vib + (this.kick || 0);
     this.drawCar(ctx, playerX, nearBase + bobY, carH, this.opts?.playerSpec, false, {
       pitch: -pitch,
       spin: camX * 2.2,

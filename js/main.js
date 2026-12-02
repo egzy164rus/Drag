@@ -1,6 +1,6 @@
 // Точка входа: экраны, экономика, связка UI ↔ симуляция.
 import { mountSeg } from './ui/seg.js';
-import { sfxShift, sfxNitro, sfxPress, primeAudio } from './ui/audio.js';
+import { sfxShift, sfxNitro, sfxPress, sfxLaunch, primeAudio } from './ui/audio.js';
 import { CARS, carById, carsByTier } from './data/cars.js';
 import { CAREERS, careerById } from './data/careers.js';
 import { RaceView } from './ui/race.js';
@@ -655,11 +655,22 @@ function wire() {
 
   const shiftPad = $('pad-shift');
   const nitroPad = $('pad-nitro');
+  const vib = (pattern) => { try { navigator.vibrate?.(pattern); } catch { /* нет вибро */ } };
   const fireShift = () => {
     primeAudio();
-    if (app.race.phase === 'launch') { app.race.tapLaunch(); sfxPress(); }
-    else { const q = app.race.tapShift(); if (q) sfxShift(q); else sfxPress(); }
-    if (navigator.vibrate) navigator.vibrate(app.race.phase === 'launch' ? [12, 24, 16] : 18);
+    if (app.race.phase === 'launch') {
+      app.race.tapLaunch();
+      sfxLaunch(1);
+      vib([0, 26, 34, 18]);
+      return;
+    }
+    const q = app.race.tapShift();
+    if (!q) { sfxPress(); vib(8); return; }
+    sfxShift(q);
+    // вибрация отвечает на качество переключения
+    if (q === 'perfect') vib([0, 16, 26, 14, 20, 12]);
+    else if (q === 'good') vib([0, 14, 18, 10]);
+    else vib([0, 30, 46, 26]);
   };
   shiftPad.addEventListener('pointerdown', (e) => { e.preventDefault(); poke(shiftPad, 150); fireShift(); });
   shiftPad.addEventListener('pointerup', () => shiftPad.classList.remove('pressed'));
@@ -671,7 +682,7 @@ function wire() {
     primeAudio();
     poke(nitroPad, 170);
     const fired = app.race.tapNitro();
-    if (fired) { sfxNitro(); if (navigator.vibrate) navigator.vibrate([10, 18, 26]); }
+    if (fired) { sfxNitro(); vib([0, 12, 18, 20, 26]); }
   });
   nitroPad.addEventListener('pointerup', () => nitroPad.classList.remove('pressed'));
   window.addEventListener('pointerdown', primeAudio, { once: true });
@@ -681,18 +692,30 @@ function wire() {
     if (e.code === 'Space') {
       e.preventDefault();
       if (e.repeat) return;
-      if (app.race.phase === 'launch') { app.race.tapLaunch(); sfxPress(); } else { const q = app.race.tapShift(); if (q) sfxShift(q); }
       const el = $('pad-shift');
       el.classList.add('pressed');
       setTimeout(() => el.classList.remove('pressed'), 150);
-      if (navigator.vibrate) navigator.vibrate(18);
+      if (app.race.phase === 'launch') {
+        app.race.tapLaunch();
+        sfxLaunch(1);
+        vib([0, 26, 34, 18]);
+      } else {
+        const q = app.race.tapShift();
+        if (q) {
+          sfxShift(q);
+          vib(q === 'perfect' ? [0, 16, 26, 14, 20, 12] : q === 'good' ? [0, 14, 18, 10] : [0, 30, 46, 26]);
+        } else {
+          sfxPress();
+          vib(8);
+        }
+      }
     }
     if (e.code === 'KeyN') {
       const fired = app.race.tapNitro();
       const el = $('pad-nitro');
       el.classList.add('pressed');
       setTimeout(() => el.classList.remove('pressed'), 170);
-      if (fired) { sfxNitro(); if (navigator.vibrate) navigator.vibrate([10, 18, 26]); }
+      if (fired) { sfxNitro(); vib([0, 12, 18, 20, 26]); }
     }
   });
 }

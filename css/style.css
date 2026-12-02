@@ -471,41 +471,75 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
   background-size: 7px 5.5px; box-shadow: 0 0 10px rgba(0, 0, 0, .7);
 }
 
-/* ---------- приборная панель: спидометр, круглый тахометр, передача ---------- */
+/* ---------- приборная панель: единый блок — табло, стики, тахометр ---------- */
 .dash {
-  position: absolute; left: 55%; transform: translateX(-50%);
-  bottom: max(6px, env(safe-area-inset-bottom));
-  display: flex; align-items: flex-end; gap: clamp(6px, 1.6vh, 14px);
+  position: absolute; left: 0; right: 0;
+  bottom: max(0px, env(safe-area-inset-bottom));
+  display: flex; align-items: flex-end; justify-content: space-between;
+  padding: 0 max(12px, env(safe-area-inset-left)) 10px max(12px, env(safe-area-inset-right));
+  filter: drop-shadow(0 14px 26px rgba(0, 0, 0, .85));
+  pointer-events: none;
 }
+.dash-plate {
+  position: relative; display: flex; align-items: center;
+  gap: clamp(4px, 1.2vh, 10px);
+  padding: 6px 14px 4px;
+  border-radius: 18px 18px 3px 3px;
+  background:
+    linear-gradient(180deg, rgba(52, 62, 74, .97) 0%, rgba(22, 30, 38, .98) 10%, rgba(10, 15, 21, .985) 48%, rgba(5, 8, 12, .99) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .22),
+    inset 0 -6px 12px rgba(0, 0, 0, .95),
+    inset 2px 0 0 rgba(255, 255, 255, .05),
+    inset -2px 0 0 rgba(0, 0, 0, .55),
+    0 0 0 1px rgba(120, 150, 180, .2);
+}
+/* верхняя грань панели: узкая световая полоса + отражение */
+.dash-plate::before {
+  content: ''; position: absolute; left: 6%; right: 6%; top: 1px; height: 2px; border-radius: 2px;
+  background: linear-gradient(90deg, transparent, rgba(120, 220, 255, .55) 30%, rgba(190, 240, 255, .8) 50%, rgba(120, 220, 255, .55) 70%, transparent);
+  filter: drop-shadow(0 0 6px rgba(90, 210, 255, .55));
+}
+.dash-plate::after {
+  content: ''; position: absolute; inset: 3px 3px 40% 3px; border-radius: 14px 14px 40% 40%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, 0));
+  pointer-events: none;
+}
+/* винты по углам панели */
+.dash-screw {
+  position: absolute; width: 6px; height: 6px; border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #7d8b9a, #2a333d 62%, #10161c);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12), 0 1px 2px rgba(0, 0, 0, .9);
+}
+.dash-screw--tl { left: 6px; top: 6px; }
+.dash-screw--tr { right: 6px; top: 6px; }
+.dash-screw--bl { left: 6px; bottom: 6px; }
+.dash-screw--br { right: 6px; bottom: 6px; }
+
+/* цифровые табло */
 .dash-box {
   position: relative;
-  background:
-    linear-gradient(180deg, rgba(26, 35, 46, .98) 0%, rgba(9, 14, 20, .99) 42%, rgba(4, 7, 11, 1) 100%);
+  background: linear-gradient(180deg, rgba(28, 38, 50, .98) 0%, rgba(9, 14, 20, .99) 44%, rgba(3, 6, 10, 1) 100%);
   border: 1px solid rgba(150, 180, 212, .22); border-radius: 8px;
   padding: 6px 11px 5px; text-align: center; min-width: 74px;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, .16),
     inset 0 -2px 4px rgba(0, 0, 0, .9),
     inset 0 0 12px rgba(0, 0, 0, .7),
-    0 8px 18px -6px rgba(0, 0, 0, .85);
+    0 6px 14px -6px rgba(0, 0, 0, .9);
 }
 .dash-box::after {
   content: ''; position: absolute; inset: 1px 1px 55% 1px; border-radius: 7px 7px 40% 40%;
   background: linear-gradient(180deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, 0));
   pointer-events: none;
 }
-.dash-box b {
-  display: block; font-family: var(--font-num); font-weight: 700; line-height: 1;
-  font-size: clamp(20px, 5vh, 32px); color: #eaf7ff;
-  text-shadow: 0 0 14px rgba(120, 220, 255, .45); font-variant-numeric: tabular-nums;
-}
 .dash-box span { display: block; font-family: var(--font-num); font-size: 7.5px; letter-spacing: 2px; color: #7f95ab; margin-top: 1px; }
-.dash-gear b { color: #ffe9d6; text-shadow: 0 0 14px rgba(255, 150, 60, .5); }
 
 /* тахометр */
 .tachometer {
-  position: relative; width: clamp(100px, 24vh, 178px); aspect-ratio: 1 / 1;
-  filter: drop-shadow(0 8px 22px rgba(0, 0, 0, .7));
+  position: relative; width: clamp(94px, 22vh, 164px); aspect-ratio: 1 / 1;
+  margin-bottom: -4px;
+  filter: drop-shadow(0 10px 22px rgba(0, 0, 0, .8));
 }
 .tach-svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .tach-track { fill: none; stroke: url(#tachTrack); stroke-width: 6; stroke-linecap: round; }
@@ -519,11 +553,6 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
 #tach-leds circle.on { fill: #35ff9a; filter: drop-shadow(0 0 5px rgba(53, 255, 154, .95)); }
 #tach-leds circle.hot { fill: #ff3b21; filter: drop-shadow(0 0 6px rgba(255, 59, 33, .95)); }
 .tach-unit { fill: rgba(190, 210, 232, .5); font-family: var(--font-num); font-size: 11px; letter-spacing: 1.4px; text-anchor: middle; }
-.tachometer.overrev { animation: tachAlarm .34s ease-in-out infinite; }
-@keyframes tachAlarm {
-  0%, 100% { filter: drop-shadow(0 0 10px rgba(255, 60, 30, .35)); }
-  50% { filter: drop-shadow(0 0 22px rgba(255, 60, 30, .85)); }
-}
 .tach-needle {
   position: absolute; left: 50%; bottom: 50%; margin-left: -1.6px;
   width: 3.2px; height: 33%; border-radius: 2px; transform-origin: 50% 100%;
@@ -532,6 +561,11 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
   box-shadow: 0 0 10px rgba(255, 80, 40, .85), 0 3px 6px rgba(0, 0, 0, .7);
   transition: transform .05s linear;
 }
+.tachometer.overrev { animation: tachAlarm .34s ease-in-out infinite; }
+@keyframes tachAlarm {
+  0%, 100% { filter: drop-shadow(0 0 10px rgba(255, 60, 30, .35)); }
+  50% { filter: drop-shadow(0 0 22px rgba(255, 60, 30, .85)); }
+}
 .tach-hub {
   position: absolute; left: 50%; top: 50%; width: 15%; aspect-ratio: 1;
   transform: translate(-50%, -50%); border-radius: 50%;
@@ -539,142 +573,86 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
   border: 1px solid rgba(180, 200, 220, .35); box-shadow: 0 2px 8px rgba(0, 0, 0, .8);
 }
 
-
-.controls {
-  position: absolute; left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right));
-  bottom: max(8px, env(safe-area-inset-bottom));
-  display: flex; justify-content: space-between; align-items: flex-end;
-  pointer-events: none;
-}
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-
-/* ---------- N₂O: круглый стакан с красным ободом, как в оригинале ---------- */
-.pad-nos {
-  pointer-events: auto; position: relative; width: clamp(78px, 13.5vh, 100px); aspect-ratio: 1;
-  border: 0; padding: 0; background: none; cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition: transform .18s cubic-bezier(.34, 1.56, .64, 1), filter .16s;
-  filter: drop-shadow(0 16px 22px rgba(0, 0, 0, .9));
-}
-.pad-nos:active, .pad-nos.pressed { transform: translateY(3px) scale(.965); filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .9)); }
-/* обод: металл с красным свечением */
-.nos-ring {
-  position: absolute; inset: 0; border-radius: 50%;
-  background: radial-gradient(circle at 50% 24%, #b33a26, #7d1a10 52%, #4a0d07 100%);
-  box-shadow:
-    inset 0 2px 0 rgba(255, 255, 255, .35),
-    inset 0 -2px 0 rgba(0, 0, 0, .6),
-    0 0 0 3px rgba(10, 14, 20, .95),
-    0 0 18px -2px rgba(255, 60, 40, .55);
-}
-/* яркая дуга заряда поверх обода */
-.nos-ring::before {
-  content: ''; position: absolute; inset: -1px; border-radius: 50%;
-  background: conic-gradient(from -90deg, #ff5a38 var(--nos, 100%), rgba(0, 0, 0, .55) 0);
-  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
-  mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
-  filter: drop-shadow(0 0 7px rgba(255, 90, 50, .85));
-  transition: background .18s linear;
-}
-.nos-ring::after {
-  content: ''; position: absolute; inset: 6px; border-radius: 50%;
-  background: radial-gradient(circle at 50% 22%, #3b434e, #191f27 48%, #0a0e13 100%);
-  box-shadow: inset 0 2px 6px rgba(0, 0, 0, .9), inset 0 -2px 3px rgba(255, 255, 255, .07);
-}
-.nos-face {
-  position: absolute; inset: 15px; border-radius: 50%;
-  display: grid; place-items: center; overflow: hidden;
-  background: radial-gradient(circle at 50% 22%, #54110a, #210605 62%, #120302 100%);
-  box-shadow: inset 0 3px 10px rgba(0, 0, 0, .95), inset 0 -6px 12px rgba(0, 0, 0, .8);
-}
-.nos-face b {
-  position: relative; font-family: var(--font-num); font-size: clamp(13px, 2.3vh, 17px); font-weight: 700;
-  color: #fff; letter-spacing: .5px; text-shadow: 0 0 12px rgba(255, 120, 90, .95), 0 1px 0 rgba(0, 0, 0, .8);
-}
-.nos-face sub { font-size: .62em; }
-.nos-glow {
-  position: absolute; inset: auto 0 -30% 0; height: 70%;
-  background: radial-gradient(ellipse at 50% 100%, rgba(255, 70, 40, .45), transparent 70%);
-}
-.pad-nos.dead { filter: grayscale(.75) brightness(.7); opacity: .6; }
-.pad-nos.dead .nos-ring { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12), 0 0 0 3px rgba(10, 14, 20, .95); }
-
-/* ---------- стик переключения: объёмная лапка с ходом ---------- */
-.stalk {
+/* ---------- лапки-стики по бокам панели (как на руле) ---------- */
+.pad {
   pointer-events: auto; position: relative; cursor: pointer;
-  width: clamp(84px, 13vh, 104px); height: clamp(112px, 19vh, 138px);
+  width: clamp(64px, 9.6vh, 80px); height: clamp(112px, 19vh, 142px);
+  margin-bottom: 2px;
   border: 0; padding: 0; background: none;
-  transform: rotate(-8deg);
   -webkit-tap-highlight-color: transparent;
+  transform-origin: 50% 100%;
+  z-index: 2;
 }
-.stalk-shadow {
-  position: absolute; left: 8%; right: 2%; bottom: -6%; height: 16%;
-  background: radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, .75), transparent 72%);
-  filter: blur(3px);
-  transition: opacity .16s, transform .16s;
-}
-.stalk-head {
-  position: absolute; left: 6%; right: 6%; top: 0; bottom: 12%;
-  border-radius: 46% 46% 26% 26% / 30% 30% 16% 16%;
+.pad--nos { transform: rotate(13deg) translate(6px, 4px); }
+.pad--shift { transform: rotate(-13deg) translate(-6px, 4px); }
+.pad-stalk {
+  position: absolute; inset: 0 10% 15% 10%;
+  border-radius: 48% 48% 22% 22% / 26% 26% 10% 10%;
   background:
-    linear-gradient(180deg, #38424f 0%, #222b35 26%, #131a22 62%, #070b10 100%);
+    radial-gradient(120% 60% at 50% 6%, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0) 60%),
+    linear-gradient(180deg, #3a4553 0%, #232c37 24%, #12191f 62%, #070b10 100%);
   box-shadow:
-    inset 0 2px 0 rgba(255, 255, 255, .30),
+    inset 0 2px 0 rgba(255, 255, 255, .28),
     inset 2px 0 0 rgba(255, 255, 255, .06),
-    inset -2px 0 0 rgba(0, 0, 0, .5),
-    inset 0 -14px 20px rgba(0, 0, 0, .9),
-    inset 0 0 0 1px rgba(126, 152, 180, .28),
-    0 16px 26px -10px rgba(0, 0, 0, .95),
-    0 0 26px -12px rgba(96, 180, 255, .5);
-  transition: transform .19s cubic-bezier(.34, 1.6, .64, 1), box-shadow .19s;
+    inset -2px 0 0 rgba(0, 0, 0, .55),
+    inset 0 -16px 22px rgba(0, 0, 0, .92),
+    inset 0 0 0 1px rgba(126, 152, 180, .32),
+    0 12px 22px -10px rgba(0, 0, 0, .95);
+  transition: transform .18s cubic-bezier(.34, 1.6, .64, 1), box-shadow .18s, filter .18s;
 }
-.stalk-gloss {
-  position: absolute; left: 14%; right: 14%; top: 5%; height: 26%; border-radius: 50%;
-  background: linear-gradient(180deg, rgba(255, 255, 255, .30), rgba(255, 255, 255, 0));
-  filter: blur(.6px);
-}
-.stalk-arrow {
-  position: absolute; left: 50%; top: 32%; width: 34%; aspect-ratio: 1;
+.pad-ic {
+  position: absolute; left: 50%; top: 34%; width: 26%; aspect-ratio: 1;
   transform: translate(-50%, -50%);
-  background: linear-gradient(180deg, #b8eaff, #4fb6ff 60%, #1f6fd0);
+  transition: transform .18s cubic-bezier(.34, 1.6, .64, 1), filter .18s;
+}
+.pad-ic--shift {
+  background: linear-gradient(180deg, #cdefff, #4fb6ff 58%, #1f6fd0);
   clip-path: polygon(50% 0%, 100% 46%, 74% 46%, 74% 100%, 26% 100%, 26% 46%, 0% 46%);
-  filter: drop-shadow(0 0 8px rgba(90, 200, 255, .95)) drop-shadow(0 1px 0 rgba(0, 0, 0, .8));
-  transition: transform .19s cubic-bezier(.34, 1.6, .64, 1), filter .19s;
+  filter: drop-shadow(0 0 8px rgba(90, 200, 255, .9));
 }
-.stalk-label {
-  position: absolute; left: 0; right: 0; bottom: -4%;
-  text-align: center; font-family: var(--font-num); font-size: 9px; letter-spacing: 2.4px;
-  color: #93a8bd; text-shadow: 0 1px 0 #000, 0 0 10px rgba(0, 0, 0, .9);
+.pad-ic--nos {
+  background: radial-gradient(circle at 50% 35%, #ffd9c4, #ff4a22 55%, #a81a06);
+  clip-path: polygon(52% 0%, 30% 46%, 50% 46%, 40% 100%, 74% 44%, 52% 44%, 66% 0%);
+  filter: drop-shadow(0 0 8px rgba(255, 90, 40, .9));
 }
-/* нажатие: стик уходит вниз, тень сжимается, стрелка вспыхивает */
-.stalk.pressed .stalk-head {
-  transform: translateY(11px) scale(.945);
+.pad-tag {
+  position: absolute; left: 0; right: 0; bottom: -2px;
+  text-align: center; font-family: var(--font-num); font-size: 9px; letter-spacing: 2px;
+  color: #93a8bd; text-shadow: 0 1px 0 #000;
+}
+.pad--nos .pad-tag { color: #ffb9a4; }
+.pad-tag sub { font-size: .66em; }
+/* нажатие: лапка уходит вниз и вглубь */
+.pad.pressed .pad-stalk {
+  transform: translateY(10px) scale(.95);
   box-shadow:
-    inset 0 4px 14px rgba(0, 0, 0, .95),
-    inset 0 -8px 14px rgba(0, 0, 0, .85),
-    inset 0 0 0 1px rgba(140, 200, 255, .5),
-    0 4px 10px -6px rgba(0, 0, 0, .9),
-    0 0 34px -6px rgba(120, 200, 255, .85);
+    inset 0 5px 16px rgba(0, 0, 0, .95),
+    inset 0 -10px 16px rgba(0, 0, 0, .9),
+    inset 0 0 0 1px rgba(150, 205, 255, .55),
+    0 3px 8px -6px rgba(0, 0, 0, .9);
 }
-.stalk.pressed .stalk-shadow { opacity: .45; transform: scale(.9); }
-.stalk.pressed .stalk-arrow { transform: translate(-50%, -46%) scale(1.06); filter: drop-shadow(0 0 14px rgba(140, 220, 255, 1)); }
-.stalk.pressed .stalk-label { color: #cfe6fb; }
-
-.stalk.ready .stalk-arrow { animation: arrowPulse .46s ease-in-out infinite; }
-.stalk.ready .stalk-head {
+.pad--nos.pressed .pad-stalk { inset 0 0 0 1px rgba(255, 150, 120, .55); }
+.pad.pressed .pad-ic { transform: translate(-50%, -44%) scale(1.08); }
+.pad--nos.pressed .pad-ic { filter: drop-shadow(0 0 14px rgba(255, 120, 60, 1)); }
+.pad--shift.pressed .pad-ic { filter: drop-shadow(0 0 14px rgba(150, 225, 255, 1)); }
+.pad.dead { filter: grayscale(.8) brightness(.62); }
+/* «пора переключать» — пульс стрелки и обода */
+.pad--shift.ready .pad-ic { animation: arrowPulse .46s ease-in-out infinite; }
+.pad--shift.ready .pad-stalk {
   box-shadow:
-    inset 0 2px 0 rgba(255, 255, 255, .30),
-    inset 0 -14px 20px rgba(0, 0, 0, .9),
-    inset 0 0 0 1px rgba(140, 200, 255, .55),
-    0 16px 26px -10px rgba(0, 0, 0, .95),
-    0 0 34px -6px rgba(110, 200, 255, .85);
+    inset 0 2px 0 rgba(255, 255, 255, .28),
+    inset 0 -16px 22px rgba(0, 0, 0, .92),
+    inset 0 0 0 1px rgba(140, 200, 255, .58),
+    0 12px 22px -10px rgba(0, 0, 0, .95),
+    0 0 30px -6px rgba(110, 200, 255, .8);
 }
 @keyframes arrowPulse {
   0%, 100% { filter: drop-shadow(0 0 8px rgba(90, 200, 255, .8)); }
-  50% { filter: drop-shadow(0 0 18px rgba(160, 235, 255, 1)) brightness(1.25); }
+  50% { filter: drop-shadow(0 0 18px rgba(160, 235, 255, 1)) brightness(1.3); }
 }
 
 /* ---------- цифровые табло ---------- */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .dash-display { width: 100%; display: grid; place-items: center; }
 .dash-display svg { width: 100%; height: auto; display: block; }
 .dash-speed .dash-display { width: clamp(58px, 10vh, 82px); }
@@ -801,7 +779,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
 
 /* ---------- ТОСТЫ ---------- */
 .toast-stack {
-  position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  position: fixed; left: 50%; bottom: calc(160px + env(safe-area-inset-bottom)); transform: translateX(-50%);
   display: flex; flex-direction: column; gap: 8px; align-items: center;
   z-index: 50; pointer-events: none;
 }
@@ -851,11 +829,15 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
   .parts { overflow: visible; }
   .toast-stack { bottom: calc(82px + env(safe-area-inset-bottom)); }
   /* портрет: приборная панель уходит в верхнюю часть кадра — там небо, она не спорит с падами */
-  .dash { top: calc(40px + env(safe-area-inset-top)); bottom: auto; left: 50%; gap: 6px; }
-  /* в портрете снизу висит подсказка «поверни телефон» — пады поднимаем над ней */
-  .controls { bottom: calc(74px + env(safe-area-inset-bottom)); }
-  .stalk { width: 74px; height: 104px; }
-  .pad-nos { width: 68px; }
+  .dash { top: calc(30px + env(safe-area-inset-top)); bottom: auto; justify-content: center; gap: 6px; }
+  .tachometer { width: 92px; }
+  .dash-box { min-width: 58px; padding: 4px 7px 4px; }
+  .dash-speed .dash-display { width: 46px; }
+  .dash-gear .dash-display { width: 26px; }
+  .pad { width: 58px; height: 84px; }
+  .pad--nos { transform: rotate(13deg) translate(2px, 2px); }
+  .pad--shift { transform: rotate(-13deg) translate(-2px, 2px); }
+  .pad-tag { font-size: 7.5px; }
   .tachometer { width: 104px; opacity: .95; }
   .dash-box { min-width: 46px; padding: 2px 6px 3px; }
   .dash-box b { font-size: 19px; }

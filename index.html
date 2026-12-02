@@ -138,12 +138,19 @@
       <div class="hud-time"><i class="flag-ic" aria-hidden="true"></i><b id="hud-time">0.00</b><span>с</span></div>
 
       <div class="dash" id="dash">
+        <button class="pad pad--nos" id="pad-nitro" aria-label="Нитро">
+          <span class="pad-stalk"><i class="pad-ic pad-ic--nos" aria-hidden="true"></i></span>
+          <span class="pad-tag">N<sub>2</sub>O</span>
+        </button>
+
+        <div class="dash-plate">
+          <i class="dash-screw dash-screw--tl"></i><i class="dash-screw dash-screw--tr"></i>
+          <i class="dash-screw dash-screw--bl"></i><i class="dash-screw dash-screw--br"></i>
         <div class="dash-box dash-speed">
           <div class="dash-display" id="hud-speed-seg"></div>
           <span>км/ч</span>
           <b class="sr-only" id="hud-speed">0</b>
         </div>
-
         <div class="tachometer" id="tach">
           <svg class="tach-svg" viewBox="0 0 200 200" aria-hidden="true">
             <defs>
@@ -196,32 +203,20 @@
         </div>
 
         <div class="dash-box dash-gear">
-          <div class="dash-display dash-display--gear" id="hud-gear-seg"></div>
+          <div class="dash-display" id="hud-gear-seg"></div>
           <span>GEAR</span>
           <b class="sr-only" id="hud-gear">N</b>
         </div>
+        </div>
+
+        <button class="pad pad--shift" id="pad-shift" aria-label="Переключить передачу">
+          <span class="pad-stalk"><i class="pad-ic pad-ic--shift" aria-hidden="true"></i></span>
+          <span class="pad-tag">SHIFT</span>
+        </button>
       </div>
 
       <div class="race-flash" id="race-flash"></div>
 
-      <div class="controls">
-        <button class="pad-nos" id="pad-nitro" aria-label="Нитро">
-          <span class="nos-ring" aria-hidden="true"></span>
-          <span class="nos-face">
-            <b>N<sub>2</sub>O</b>
-            <i class="nos-glow" aria-hidden="true"></i>
-          </span>
-        </button>
-
-        <button class="stalk" id="pad-shift" aria-label="Переключить передачу">
-          <span class="stalk-shadow" aria-hidden="true"></span>
-          <span class="stalk-head">
-            <i class="stalk-arrow" aria-hidden="true"></i>
-            <i class="stalk-gloss" aria-hidden="true"></i>
-          </span>
-          <span class="stalk-label">SHIFT</span>
-        </button>
-      </div>
     </div>
   </section>
 

@@ -111,3 +111,129 @@ export function sfxNitro() {
 export function primeAudio() {
   audio();
 }
+
+/* ---------- двигатель: непрерывный тон, следит за оборотами ---------- */
+let engine = null;
+
+export function engineStart() {
+  const ctx = audio();
+  if (!ctx || engine) return;
+  const t = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  osc.type = 'sawtooth';
+  osc.frequency.value = 48;
+  const sub = ctx.createOscillator();
+  sub.type = 'square';
+  sub.frequency.value = 96;
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 520;
+  lp.Q.value = 6;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.055, t + 0.35);
+  osc.connect(lp);
+  sub.connect(lp);
+  lp.connect(g).connect(ctx.destination);
+  osc.start(t);
+  sub.start(t);
+  engine = { osc, sub, lp, g };
+}
+
+/** t: 0 — холостые, 1 — отсечка. */
+export function engineRpm(t) {
+  if (!engine) return;
+  const ctx = audio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const n = Math.max(0, Math.min(1.05, t));
+  const f = 44 + n * 96;
+  engine.osc.frequency.setTargetAtTime(f, now, 0.05);
+  engine.sub.frequency.setTargetAtTime(f * 2.02, now, 0.05);
+  engine.lp.frequency.setTargetAtTime(460 + n * 1500, now, 0.07);
+  engine.g.gain.setTargetAtTime(0.045 + n * 0.03, now, 0.08);
+}
+
+export function engineStop() {
+  if (!engine) return;
+  const ctx = audio();
+  const e = engine;
+  engine = null;
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  e.g.gain.setTargetAtTime(0.0001, now, 0.1);
+  setTimeout(() => {
+    try { e.osc.stop(); e.sub.stop(); } catch { /* уже остановлен */ }
+  }, 420);
+}
+
+/* ---------- визг покрышек: петля, громкость от пробуксовки ---------- */
+let screech = null;
+
+export function burnout(intensity) {
+  const ctx = audio();
+  if (!ctx) return;
+  const level = Math.min(0.085, Math.max(0, intensity) * 0.1);
+  if (!screech) {
+    if (level < 0.004) return;
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuffer(ctx, 1.5);
+    src.loop = true;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 1350;
+    bp.Q.value = 5.5;
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 13;
+    const lfoGain = ctx.createGain();
+    lfoGain.gain.value = 220;
+    lfo.connect(lfoGain).connect(bp.frequency);
+    const g = ctx.createGain();
+    g.gain.value = 0.0001;
+    src.connect(bp).connect(g).connect(ctx.destination);
+    src.start();
+    lfo.start();
+    screech = { src, lfo, g };
+  }
+  screech.g.gain.setTargetAtTime(level, ctx.currentTime, 0.08);
+}
+
+export function screechStop() {
+  if (!screech) return;
+  const ctx = audio();
+  const s = screech;
+  screech = null;
+  if (!ctx) return;
+  s.g.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.15);
+  setTimeout(() => {
+    try { s.src.stop(); s.lfo.stop(); } catch { /* уже */ }
+  }, 500);
+}
+
+/* ---------- старт: раскрутка + срыв в пробуксовку ---------- */
+export function sfxLaunch(quality = 1) {
+  const ctx = audio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const dur = quality >= 0.9 ? 0.62 : 0.44;
+  const osc = ctx.createOscillator();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(48, now);
+  osc.frequency.exponentialRampToValueAtTime(quality >= 0.9 ? 132 : 96, now + dur * 0.7);
+  osc.frequency.exponentialRampToValueAtTime(70, now + dur);
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(600, now);
+  lp.frequency.exponentialRampToValueAtTime(2400, now + dur * 0.6);
+  lp.frequency.exponentialRampToValueAtTime(900, now + dur);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, now);
+  g.gain.exponentialRampToValueAtTime(0.13, now + 0.05);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+  osc.connect(lp).connect(g).connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + dur + 0.05);
+  // срыв покрышек
+  click(ctx, { freq: 1500, gain: 0.12, dur: 0.18, q: 3 });
+  thud(ctx, { freq: 78, gain: 0.24, dur: 0.22 });
+}
