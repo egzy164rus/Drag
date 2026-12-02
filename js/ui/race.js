@@ -1,5 +1,6 @@
 // Экран заезда: ночная трасса, премиальный рендер на Canvas 2D + HUD в DOM.
 import { DragSim, DT, LAUNCH_ZONE } from '../sim/engine.js';
+import { artOf, raceSprite } from './carArt.js';
 
 const Z_NEAR = 8;
 const DASH_SPACING = 12;
@@ -510,7 +511,7 @@ export class RaceView {
       const scale = carScale * lerp(0.86, 0.22, Math.max(0, norm));
       const cx = W / 2 - Math.min(W * 0.16, 165) * (carScale / 1.5);
       const tooFarBehind = gap < -22;
-      if (!tooFarBehind && y > horizon + 6) this.drawCar(ctx, cx, y, scale, this.opts.opponentSpec.color ?? '#8b2a2a', true, false);
+      if (!tooFarBehind && y > horizon + 6) this.drawCar(ctx, cx, y, scale, this.opts.opponentSpec, true);
     }
 
     // дым от пробуксовки
@@ -529,13 +530,14 @@ export class RaceView {
     }
 
     const shake = v > 20 ? Math.sin(t * 26) * Math.min(2.2, v / 60) : 0;
-    this.drawCar(ctx, W / 2 + Math.min(W * 0.05, 54) * (carScale / 1.5), playerY + shake, carScale, this.opts?.playerSpec?.color ?? '#cccccc', false, true);
+    const playerX = W / 2 + Math.min(W * 0.05, 54) * (carScale / 1.5);
+    this.drawCar(ctx, playerX, playerY + shake, carScale, this.opts?.playerSpec, false);
 
     // вспышка нитро из выхлопа
     if (this.nitroBurst > 0 && p) {
       const a = this.nitroBurst / 0.5;
-      const ex = W / 2 + Math.min(W * 0.05, 54) * (carScale / 1.5);
-      for (const dx of [-24, 24]) {
+      const ex = playerX;
+      for (const dx of [-30, 30]) {
         const g2 = ctx.createRadialGradient(ex + dx * carScale, playerY - 4, 0, ex + dx * carScale, playerY - 4, 46 * carScale * a);
         g2.addColorStop(0, `rgba(120,235,255,${0.9 * a})`);
         g2.addColorStop(0.4, `rgba(60,170,255,${0.35 * a})`);
@@ -572,7 +574,51 @@ export class RaceView {
     ctx.drawImage(layer, ox + w, horizon - layer.height + 1);
   }
 
-  drawCar(ctx, cx, baseY, s, color, isOpponent) {
+  /**
+   * Машина в кадре. Фотореалистичный спрайт заднего вида; если рендер не загрузился —
+   * векторный силуэт (защита от офлайна без кеша ассетов).
+   */
+  drawCar(ctx, cx, baseY, s, spec, isOpponent) {
+    const cls = artOf(spec);
+    const sprite = raceSprite(cls);
+    if (!sprite) return this.drawVectorCar(ctx, cx, baseY, s, spec?.color ?? '#8b2a2a', isOpponent);
+
+    const w = 128 * s;
+    const h = (w * sprite.height) / sprite.width;
+    const x = cx - w / 2;
+    const y = baseY - h;
+    const glow = isOpponent ? 0.66 : 1;
+
+    // контактная тень: считается каждый кадр, поэтому машина «стоит» на асфальте
+    const sh = ctx.createRadialGradient(cx, baseY, 0, cx, baseY, w * 0.66);
+    sh.addColorStop(0, 'rgba(0,0,0,.8)');
+    sh.addColorStop(0.55, 'rgba(0,0,0,.42)');
+    sh.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = sh;
+    ctx.beginPath();
+    ctx.ellipse(cx, baseY - h * 0.015, w * 0.66, Math.max(5, h * 0.085), 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.drawImage(sprite, x, y, w, h);
+
+    // отражение стоп-сигналов на мокром асфальте — два мягких пятна под фонарями
+    ctx.save();
+    ctx.translate(cx, baseY + h * 0.06);
+    ctx.scale(1, 0.42);
+    for (const sx of [-0.33, 0.33]) {
+      const rg = ctx.createRadialGradient(w * sx, 0, 0, w * sx, 0, w * 0.26);
+      rg.addColorStop(0, `rgba(255,58,40,${0.30 * glow})`);
+      rg.addColorStop(0.5, `rgba(255,48,32,${0.12 * glow})`);
+      rg.addColorStop(1, 'rgba(255,48,32,0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.arc(w * sx, 0, w * 0.26, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  drawVectorCar(ctx, cx, baseY, s, color, isOpponent) {
     const w = 118 * s;
     const h = 56 * s;
     const y = baseY - h;

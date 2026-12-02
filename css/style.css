@@ -320,6 +320,14 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 400; margin: 0; lett
 }
 .car-wrap { position: absolute; inset: 6% 4% 10%; display: grid; place-items: center; }
 .car-wrap svg { width: 100%; height: 100%; max-height: 100%; filter: drop-shadow(0 22px 26px rgba(0, 0, 0, .75)); animation: floatCar 6s ease-in-out infinite; }
+.car-wrap img.car-hero {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: contain; object-position: 50% 100%;
+  filter: drop-shadow(0 26px 30px rgba(0, 0, 0, .72));
+  animation: floatCar 6s ease-in-out infinite;
+  -webkit-user-drag: none; user-select: none;
+  -webkit-box-reflect: below 2px linear-gradient(transparent 68%, rgba(198, 244, 255, .12));
+}
 @keyframes floatCar { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 .stage-floor {
   position: absolute; left: 8%; right: 8%; bottom: 6%; height: 26%;
@@ -625,6 +633,8 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
   .panel { overflow: visible; height: auto; flex: none; }
   .parts { overflow: visible; }
   .toast-stack { bottom: calc(82px + env(safe-area-inset-bottom)); }
+  /* портрет: тахометр уходит в верхнюю часть кадра — там пустое небо, он не спорит с падами и машиной */
+  .tachometer { width: 128px; bottom: auto; top: calc(46px + env(safe-area-inset-top)); opacity: .92; }
 }
 
 /* ================= АЛЬБОМНЫЙ РЕЖИМ ================= */
@@ -647,7 +657,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
 
   .garage-grid { display: grid; grid-template-columns: 1.02fr 1fr .96fr; gap: 11px; flex: 1; min-height: 0; }
   .panel { padding: 12px 13px; }
-  .car-stage { height: clamp(88px, 21vh, 132px); }
+  .car-stage { height: clamp(120px, 33vh, 205px); }
   .hero-head { margin-top: 10px; }
   .stat-list { margin-top: 9px; }
   .tune { gap: 9px; }
@@ -675,7 +685,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
   .part-desc { display: none; }
   .pip { width: 13px; height: 3px; }
   .part-name { font-size: 12px; }
-  .car-stage { height: clamp(74px, 18vh, 108px); }
+  .car-stage { height: clamp(108px, 29vh, 168px); }
   .hero-head { margin-top: 8px; }
   .hero-head h2 { font-size: clamp(15px, 3vh, 19px); }
   .chips-row { margin-top: 5px; }
@@ -700,7 +710,10 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
   .pip { height: 2.5px; width: 12px; }
   .tune-row label { font-size: 9.5px; margin-bottom: 3px; }
   input[type=range] { height: 14px; }
-  .car-stage { height: clamp(64px, 16vh, 96px); }
+  .car-stage { height: clamp(104px, 30vh, 150px); }
+  .car-note { display: none; }
+  .chips-row .pill:nth-child(3) { display: none; }
+  .stat-list { gap: 4px; margin-top: 6px; }
   .tune { gap: 5px; }
   .predict .box { padding: 4px 6px; }
   .predict .k { font-size: 7.5px; }
@@ -713,7 +726,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
 }
 
 @media (orientation: landscape) and (max-height: 410px) {
-  .car-stage { height: 86px; }
+  .car-stage { height: 112px; }
   .part { padding: 6px 9px; }
   .part-desc { display: none; }
   .stat-row { grid-template-columns: 66px 1fr auto; }

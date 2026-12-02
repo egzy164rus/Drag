@@ -3,6 +3,7 @@ import { CARS, carById, carsByTier } from './data/cars.js';
 import { CAREERS, careerById } from './data/careers.js';
 import { RaceView } from './ui/race.js';
 import { carSvg } from './ui/carSvg.js';
+import { artOf, artImage, loadArt } from './ui/carArt.js';
 import { simulateRace } from './sim/engine.js';
 import {
   PARTS, MAX_STAGE, newSave, readSave, writeSave, clearSave,
@@ -187,6 +188,30 @@ function activeOwned() {
 }
 
 // ============ ГАРАЖ ============
+/** Гараж: фотореалистичный рендер 3/4 спереди; векторный силуэт — только если спрайт не загрузился. */
+function renderCarHero(spec) {
+  const wrap = $('car-visual');
+  if (!wrap) return;
+  const cls = artOf(spec);
+  const hero = artImage(cls, 'hero');
+  if (!hero) {
+    wrap.innerHTML = carSvg(spec.color, spec.tier);
+    loadArt([cls]).then(() => {
+      if (!app.save) return;
+      if (artOf(specFor(activeOwned(), app.career)) === cls) renderCarHero(specFor(activeOwned(), app.career));
+    });
+    return;
+  }
+  wrap.innerHTML = '';
+  const img = document.createElement('img');
+  img.className = 'car-hero';
+  img.src = hero.src;
+  img.alt = spec.name;
+  img.draggable = false;
+  img.addEventListener('error', () => { wrap.innerHTML = carSvg(spec.color, spec.tier); }, { once: true });
+  wrap.appendChild(img);
+}
+
 function renderGarage() {
   const s = app.save;
   if (!s) return;
@@ -200,7 +225,7 @@ function renderGarage() {
   const t402 = simulateRace(spec, { distance: 402, launchQuality: 1 });
   const t804 = simulateRace(spec, { distance: 804, launchQuality: 1 });
 
-  $('car-visual').innerHTML = carSvg(spec.color, spec.tier);
+  renderCarHero(spec);
   $('car-name').textContent = spec.name;
   $('car-chips').innerHTML = `
     <span class="pill pill--amber">Тир ${spec.tier}</span>
@@ -364,7 +389,10 @@ function initRace() {
 
 function opponentFor(spec) {
   const pool = carsByTier(spec.tier).filter((c) => c.id !== spec.id);
-  const pick = pool[Math.floor(Math.random() * pool.length)] ?? spec;
+  // по возможности ставим соперника другого класса кузова — две одинаковые машины в кадре смотрятся браком
+  const other = pool.filter((c) => artOf(c) !== artOf(spec));
+  const from = other.length ? other : pool;
+  const pick = from[Math.floor(Math.random() * from.length)] ?? spec;
   const progress = Math.min(1, app.save.races / 30);
   const upMul = 0.86 + progress * 0.26 + Math.random() * 0.06;
   return {
@@ -506,6 +534,7 @@ function wire() {
 
 // ============ СТАРТ ============
 registerSW();
+loadArt();   // фотореалистичные рендеры: 10 webp ≈ 450 КБ, грузим на загрузочном экране
 initRace();
 wire();
 runLoading();
