@@ -372,6 +372,7 @@ const raceEls = {
   speed: $('hud-speed'),
   gear: $('hud-gear'),
   dist: $('dist-fill'),
+  distRival: $('dist-rival'),
   nitroPad: $('pad-nitro'),
   gap: $('hud-gap'),
   time: $('hud-time'),

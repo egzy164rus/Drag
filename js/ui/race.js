@@ -25,6 +25,27 @@ export class RaceView {
   }
 
   // ---------- подготовка статики ----------
+  /** Плитка «зернистого асфальта»: тайлится по X и уезжает вместе с дорогой. */
+  makeAsphalt() {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 128;
+    const x = c.getContext('2d');
+    // мелкая крошка: короткие горизонтальные штрихи — на скорости читаются как смаз
+    for (let i = 0; i < 5200; i++) {
+      const px = Math.random() * c.width;
+      const py = Math.random() * c.height;
+      const a = 0.004 + Math.random() * 0.022;
+      x.fillStyle = Math.random() < 0.48 ? `rgba(224,234,248,${a})` : `rgba(0,0,0,${a * 1.6})`;
+      x.fillRect(px, py, 1 + Math.random() * 3, 1);
+    }
+    // редкие светлые вкрапления (гравий) — «искры» на скорости
+    for (let i = 0; i < 70; i++) {
+      x.fillStyle = `rgba(214,228,248,${0.03 + Math.random() * 0.05})`;
+      x.fillRect(Math.random() * c.width, Math.random() * c.height, 1 + Math.random() * 4, 1);
+    }
+    return c;
+  }
+
   makeNoise() {
     const c = document.createElement('canvas');
     c.width = c.height = 128;
@@ -281,6 +302,7 @@ export class RaceView {
     this.els.speed.textContent = '0';
     this.els.gear.textContent = 'N';
     this.els.dist.style.width = '0%';
+    if (this.els.distRival) this.els.distRival.style.left = '0%';
     if (this.els.time) this.els.time.textContent = '0.00';
     this.setNitro(1);
     this.els.nitroPad?.classList.remove('dead');
@@ -299,6 +321,9 @@ export class RaceView {
     const maxN = this.opts.playerSpec.mods.nitroSeconds ?? 2.2;
     this.setNitro(Math.max(0, Math.min(1, p.nitroLeft / maxN)));
     this.els.nitroPad?.classList.toggle('dead', p.nitroLeft <= 0.1);
+    if (this.els.distRival && this.opponent) {
+      this.els.distRival.style.left = `${Math.min(100, (this.opponent.x / this.distance) * 100)}%`;
+    }
     this.setGap(p.x - this.opponent.x);
   }
 
@@ -426,6 +451,20 @@ export class RaceView {
     g.addColorStop(1, '#2d3540');
     ctx.fillStyle = g;
     ctx.fillRect(0, laneDiv, W, H - laneDiv);
+
+    // зернистая фактура асфальта — прокручивается вместе с дорогой
+    if (this.asphaltPat) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, roadTop, W, roadBottom - roadTop);
+      ctx.clip();
+      const off = -(((camX * pxmRoad) % this.asphalt.width) + this.asphalt.width) % this.asphalt.width;
+      ctx.globalAlpha = 0.6;
+      ctx.translate(off, 0);
+      ctx.fillStyle = this.asphaltPat;
+      ctx.fillRect(0, roadTop, W - off + this.asphalt.width, roadBottom - roadTop);
+      ctx.restore();
+    }
 
     // кромка асфальта сверху
     ctx.fillStyle = 'rgba(190,205,225,.10)';
@@ -674,6 +713,17 @@ export class RaceView {
 
     ctx.restore();
 
+    // ---- вспышка нитро: синий отсвет по краям кадра + усиленный смаз ----
+    if (this.nitroBurst > 0) {
+      const na = Math.min(1, this.nitroBurst / 0.6) * 0.34;
+      const ng = ctx.createRadialGradient(W * 0.5, H * 0.62, H * 0.18, W * 0.5, H * 0.62, H * 1.02);
+      ng.addColorStop(0, 'rgba(70,190,255,0)');
+      ng.addColorStop(0.65, `rgba(56,170,255,${na * 0.5})`);
+      ng.addColorStop(1, `rgba(90,220,255,${na})`);
+      ctx.fillStyle = ng;
+      ctx.fillRect(0, 0, W, H);
+    }
+
     // ---- пост-обработка ----
     const vg = ctx.createRadialGradient(W / 2, H * 0.55, H * 0.3, W / 2, H * 0.55, H * 1.05);
     vg.addColorStop(0, 'rgba(0,0,0,0)');
@@ -819,6 +869,65 @@ export class RaceView {
     ctx.beginPath();
     ctx.ellipse(cx, baseY - h * 0.01, w * 0.52, Math.max(4, h * 0.075), 0, 0, Math.PI * 2);
     ctx.fill();
+
+    // ---- фары: конус света вперёд (все спрайты профиля смотрят вправо) ----
+    if (fx.lights !== false) {
+      const lightA = isFar ? 0.11 : 0.26;
+      const hx = cx + w * 0.43;
+      const hy = baseY - h * 0.34;
+      const reach = w * (isFar ? 0.52 : 0.95);
+      const beam = ctx.createLinearGradient(hx, hy, hx + reach, hy + h * 0.2);
+      beam.addColorStop(0, `rgba(255,242,208,${lightA})`);
+      beam.addColorStop(0.5, `rgba(255,236,190,${lightA * 0.42})`);
+      beam.addColorStop(1, 'rgba(255,232,180,0)');
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(hx, hy - h * 0.015);
+      ctx.lineTo(hx + reach, hy + h * 0.10);
+      ctx.lineTo(hx + reach, hy + h * 0.26);
+      ctx.lineTo(hx, hy + h * 0.05);
+      ctx.closePath();
+      ctx.fill();
+
+      // пятно света на асфальте перед машиной
+      ctx.save();
+      ctx.translate(hx + reach * 0.52, baseY - h * 0.01);
+      ctx.scale(1.6, 0.3);
+      const pg = ctx.createRadialGradient(0, 0, 0, 0, 0, w * 0.45);
+      pg.addColorStop(0, `rgba(255,238,202,${isFar ? 0.12 : 0.24})`);
+      pg.addColorStop(1, 'rgba(255,238,202,0)');
+      ctx.fillStyle = pg;
+      ctx.beginPath();
+      ctx.arc(0, 0, w * 0.45, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // блик на самой фаре
+      const fl = ctx.createRadialGradient(hx, hy, 0, hx, hy, h * 0.1);
+      fl.addColorStop(0, `rgba(255,252,238,${isFar ? 0.42 : 0.75})`);
+      fl.addColorStop(0.45, `rgba(255,246,214,${isFar ? 0.14 : 0.3})`);
+      fl.addColorStop(1, 'rgba(255,246,214,0)');
+      ctx.fillStyle = fl;
+      ctx.beginPath();
+      ctx.arc(hx, hy, h * 0.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // ---- отражение в мокром асфальте (только у дальней машины — под ней есть полоса) ----
+    if (sprite && isFar) {
+      const strips = 7;
+      const sh = sprite.height / strips;
+      const dh = (h * 0.42) / strips;
+      for (let i = 0; i < strips; i++) {
+        ctx.globalAlpha = 0.16 * (1 - i / strips);
+        ctx.save();
+        ctx.translate(0, baseY + i * dh + dh);
+        ctx.scale(1, -1);
+        ctx.drawImage(sprite, 0, i * sh, sprite.width, sh, x, 0, w, dh);
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+    }
 
     // кузов живой: наклон вокруг задней точки контакта + вибрация
     ctx.save();

@@ -430,12 +430,17 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
 .hud-progress {
   position: absolute; top: max(9px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
   width: min(56%, 460px); height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .1);
-  overflow: hidden; box-shadow: 0 1px 8px rgba(0, 0, 0, .6);
+  overflow: visible; box-shadow: 0 1px 8px rgba(0, 0, 0, .6);
 }
 .hud-progress span {
-  display: block; height: 100%; width: 0;
+  display: block; height: 100%; width: 0; border-radius: 2px;
   background: linear-gradient(90deg, var(--teal-deep), var(--teal), #d6fdff);
   box-shadow: 0 0 14px rgba(36, 211, 198, .9);
+}
+.hud-progress i {
+  position: absolute; top: 50%; left: 0; width: 3px; height: 11px; border-radius: 1px;
+  transform: translate(-1.5px, -50%); background: #ff8a2b;
+  box-shadow: 0 0 9px rgba(255, 138, 43, .95); transition: left .08s linear;
 }
 .hud-speed {
   position: absolute; left: max(16px, env(safe-area-inset-left)); top: max(14px, env(safe-area-inset-top));
@@ -461,7 +466,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
 
 /* тахометр */
 .tachometer {
-  position: absolute; left: 50%; bottom: max(8px, env(safe-area-inset-bottom));
+  position: absolute; left: 55%; bottom: max(8px, env(safe-area-inset-bottom));
   transform: translateX(-50%);
   width: clamp(170px, 26vh, 240px); aspect-ratio: 200 / 122;
 }
