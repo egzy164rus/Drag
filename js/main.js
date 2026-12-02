@@ -708,6 +708,15 @@ function wire() {
     if (e.target.closest?.('.pad, #race-canvas') && e.touches.length > 1) e.preventDefault();
   }, { passive: false });
 
+  // если Safari всё же успел начать выделение — тут же снимаем его и закрываем меню
+  const killSelection = () => {
+    const sel = window.getSelection?.();
+    if (sel && !sel.isCollapsed) sel.removeAllRanges();
+  };
+  document.addEventListener('selectionchange', killSelection);
+  document.addEventListener('touchend', () => setTimeout(killSelection, 0), { passive: true });
+  document.addEventListener('contextmenu', killSelection);
+
   window.addEventListener('keyup', (e) => {
     if (e.code !== 'Space') return;
     $('pad-shift').classList.remove('pressed');

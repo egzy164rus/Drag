@@ -1027,3 +1027,22 @@ input, textarea, [contenteditable] {
 #screen-race, #race-canvas, .dash, .pad, .dash-plate {
   -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
 }
+
+/* ---------- iOS/Safari: долгое нажатие не должно выделять текст в HUD ----------
+   Текст в интерфейсе заезда не принимает тапы вообще (pointer-events: none),
+   поэтому выделять нечего и меню «Скопировать/Найти/Перевести» не появляется. */
+.pad-tag, .dash-label, .dash-dist, .dash-display, .dash-bar, .dash-bar-k,
+.tach-svg, .tach-needle, .tach-hub, .tach-leds, .hud-gap, .hud-time, .hud-progress {
+  pointer-events: none;
+}
+html, body, body * {
+  -webkit-touch-callout: none !important;
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-tap-highlight-color: transparent;
+}
+input, textarea, [contenteditable] {
+  -webkit-touch-callout: default !important;
+  -webkit-user-select: text !important;
+  user-select: text !important;
+}

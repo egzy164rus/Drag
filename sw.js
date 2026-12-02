@@ -74,6 +74,22 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
+  // код (css/js): сначала сеть — иначе правки интерфейса приезжают только со второй загрузки
+  if (/\.(css|js)$/.test(new URL(req.url).pathname)) {
+    e.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.status === 200) {
+            const copy = res.clone();
+            caches.open(VERSION).then((c) => c.put(req, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => caches.match(req))
+    );
+    return;
+  }
+
   // статика: отдаём из кеша, но параллельно обновляем (stale-while-revalidate)
   e.respondWith((async () => {
     const cached = await caches.match(req);
