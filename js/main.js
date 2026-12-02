@@ -2,29 +2,37 @@
 import { CARS, carById, carsByTier } from './data/cars.js';
 import { CAREERS, careerById } from './data/careers.js';
 import { RaceView } from './ui/race.js';
+import { carSvg } from './ui/carSvg.js';
 import { simulateRace } from './sim/engine.js';
 import {
   PARTS, MAX_STAGE, newSave, readSave, writeSave, clearSave,
-  upgradeCost, specFor, payout, fmtMoney,
+  upgradeCost, fullUpgradeCost, specFor, payout, fmtMoney,
 } from './state.js';
 
 const $ = (id) => document.getElementById(id);
-const app = {
-  save: null,
-  career: null,
-  race: null,
-  lastRace: { mode: 'regulation', distance: 402 },
-};
+const app = { save: null, career: null, race: null, lastRace: { mode: 'regulation', distance: 402 } };
 
-// ---------------- PWA / ПОЛНЫЙ ЭКРАН ----------------
+// ============ ЭКРАНЫ ============
+function showScreen(id) {
+  const next = $(`screen-${id}`);
+  const cur = document.querySelector('.screen.is-active');
+  if (cur === next) return;
+  if (cur) {
+    cur.classList.add('is-leaving');
+    setTimeout(() => cur.classList.remove('is-active', 'is-leaving'), 190);
+  }
+  next.classList.add('is-active');
+  next.scrollTop = 0;
+}
+
+// ============ PWA / ПОЛНЫЙ ЭКРАН ============
 function registerSW() {
   if (!('serviceWorker' in navigator)) return;
-  const https = location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname);
-  if (!https) return;
+  const ok = location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname);
+  if (!ok) return;
 
   const hadController = !!navigator.serviceWorker.controller;
   let refreshing = false;
-  // новый воркер забрал управление → перезагружаемся один раз, без цикла
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadController || refreshing) return;
     refreshing = true;
@@ -34,19 +42,18 @@ function registerSW() {
   window.addEventListener('load', async () => {
     try {
       const reg = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
-      const check = () => reg.update().catch(() => {});
-      setTimeout(check, 4000);              // проверка обновления после запуска
-      setInterval(check, 30 * 60 * 1000);   // и раз в полчаса
+      if (!reg) return;                       // воркеры отключены (приватный режим, тесты)
+      const check = () => reg.update?.().catch(() => {});
+      setTimeout(check, 4000);
+      setInterval(check, 30 * 60 * 1000);
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') check();
       });
-    } catch { /* офлайн-режим недоступен — не критично */ }
+    } catch { /* офлайн недоступен */ }
   });
-
   showBuildVersion();
 }
 
-/** Показывает версию сборки в подвале загрузочного экрана (файл пишет CI). */
 async function showBuildVersion() {
   try {
     const res = await fetch('./version.json', { cache: 'no-store' });
@@ -57,55 +64,61 @@ async function showBuildVersion() {
     const d = new Date(builtAt);
     const stamp = Number.isNaN(d.getTime()) ? '' : ` · ${d.toLocaleDateString('ru-RU')}`;
     foot.textContent += ` · сборка ${commit}${stamp}`;
-  } catch { /* локальная разработка без version.json */ }
+  } catch { /* локальная разработка */ }
 }
 
-/** Полный экран + попытка зафиксировать альбомную ориентацию (Android). */
 async function goFullscreen() {
   try {
     if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
       await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
     }
-  } catch { /* iOS Safari не поддерживает — работает режим PWA */ }
+  } catch { /* iOS */ }
   try { await screen.orientation?.lock?.('landscape'); } catch { /* не критично */ }
 }
 
 async function toggleFullscreen() {
   if (document.fullscreenElement) {
     try { await document.exitFullscreen(); } catch { /* ignore */ }
-  } else {
-    await goFullscreen();
-  }
+  } else await goFullscreen();
 }
 
-// ---------------- ЭКРАНЫ ----------------
-function showScreen(id) {
-  document.querySelectorAll('.screen').forEach((s) => s.classList.remove('active'));
-  $(`screen-${id}`).classList.add('active');
+// ============ ТОСТЫ ============
+function toast(text, kind = '') {
+  const stack = $('toasts');
+  const el = document.createElement('div');
+  el.className = `toast ${kind}`;
+  el.textContent = text;
+  stack.appendChild(el);
+  setTimeout(() => {
+    el.classList.add('out');
+    setTimeout(() => el.remove(), 300);
+  }, 1900);
 }
 
-// ---------------- ЗАГРУЗКА ----------------
+// ============ ЗАГРУЗКА ============
 const LOAD_STEPS = [
-  ['Чтение конфигов машин…', 12],
-  ['Инициализация продольной физики (60 Гц)…', 26],
-  ['Расчёт кривых момента и передач…', 42],
-  ['Генерация ночного города…', 58],
-  ['Компиляция шейдеров дороги…', 72],
-  ['Проверка сохранения…', 88],
+  ['Чтение конфигов автопарка', 14],
+  ['Инициализация продольной физики', 30],
+  ['Расчёт кривых момента и передач', 46],
+  ['Построение ночного города', 62],
+  ['Компиляция материалов дороги', 76],
+  ['Прогрев интерфейса', 90],
   ['Готово', 100],
 ];
 
 function runLoading() {
   const fill = $('load-fill');
   const status = $('load-status');
-  const checks = $('load-checks');
+  const pct = $('load-pct');
+  const list = $('load-checks');
   let i = 0;
+
   const tick = () => {
     if (i >= LOAD_STEPS.length) {
       const saved = readSave();
       const btn = $('load-go');
       btn.classList.remove('hidden');
-      btn.textContent = saved ? 'ПРОДОЛЖИТЬ КАРЬЕРУ →' : 'ВЫБРАТЬ КАРЬЕРУ →';
+      btn.textContent = saved ? 'ПРОДОЛЖИТЬ КАРЬЕРУ' : 'ВЫБРАТЬ КАРЬЕРУ';
       btn.onclick = () => {
         goFullscreen();
         if (saved) { adoptSave(saved); renderGarage(); showScreen('garage'); }
@@ -113,37 +126,42 @@ function runLoading() {
       };
       return;
     }
-    const [text, pct] = LOAD_STEPS[i];
-    status.textContent = text;
-    fill.style.width = `${pct}%`;
-    const line = document.createElement('div');
-    line.className = 'ok';
-    line.textContent = `✓ ${text.replace('…', '')}`;
-    checks.appendChild(line);
+    const [text, value] = LOAD_STEPS[i];
+    status.textContent = `${text}…`;
+    fill.style.width = `${value}%`;
+    pct.textContent = `${value}%`;
+    const li = document.createElement('li');
+    li.textContent = text;
+    list.appendChild(li);
     i += 1;
-    setTimeout(tick, 240 + Math.random() * 260);
+    setTimeout(tick, 210 + Math.random() * 260);
   };
   tick();
 }
 
-// ---------------- КАРЬЕРА ----------------
+// ============ КАРЬЕРА ============
 function renderCareers() {
   const grid = $('career-grid');
   grid.innerHTML = '';
   const saved = readSave();
-  $('career-save-slot').textContent = saved ? 'есть сохранение — оно будет перезаписано' : '';
+  $('career-save-slot').textContent = saved ? 'текущее сохранение будет перезаписано' : '';
+
   for (const c of CAREERS) {
     const car = carById(c.startCar);
     const el = document.createElement('button');
     el.className = 'career-card';
+    el.style.setProperty('--card-accent', c.color);
+    el.style.setProperty('--card-glow', `${c.color}44`);
     el.innerHTML = `
-      <div class="career-tag" style="color:${c.color}">${c.tag}</div>
+      <div class="career-tag">${c.tag}</div>
       <div class="career-name">${c.name}</div>
       ${c.lines.map((l) => `<div class="career-line">${l}</div>`).join('')}
       <ul class="career-perks">${c.perks.map((p) => `<li>${p.text}</li>`).join('')}</ul>
       <div class="career-start">
-        Старт: <span style="color:${c.color}">${car.name}</span> ·
-        ${fmtMoney(c.startCash)} денег · ${c.startGold} золота
+        <span><b>${car.name}</b></span>
+        <span>$${fmtMoney(c.startCash)}</span>
+        <span>◆ ${c.startGold}</span>
+        <span class="career-cta">НАЧАТЬ →</span>
       </div>`;
     el.onclick = () => {
       if (readSave() && !confirm('Сохранение будет перезаписано. Начать новую карьеру?')) return;
@@ -153,6 +171,7 @@ function renderCareers() {
       adoptSave(app.save);
       renderGarage();
       showScreen('garage');
+      toast(`Карьера: ${c.name}`, 'ok');
     };
     grid.appendChild(el);
   }
@@ -167,36 +186,81 @@ function activeOwned() {
   return app.save.cars.find((c) => c.carId === app.save.activeCarId) ?? app.save.cars[0];
 }
 
-// ---------------- ГАРАЖ ----------------
+// ============ ГАРАЖ ============
 function renderGarage() {
   const s = app.save;
   if (!s) return;
-  $('garage-career').textContent = app.career.name;
-  $('w-cash').textContent = `$${fmtMoney(s.cash)}`;
-  $('w-gold').textContent = `◆ ${s.gold}`;
+
+  setMoney($('w-cash'), s.cash);
+  $('w-gold').textContent = s.gold;
 
   const owned = activeOwned();
   const spec = specFor(owned, app.career);
   const base = carById(owned.carId);
-
-  $('car-visual').innerHTML = carSvg(spec.color);
-  $('car-name').textContent = spec.name;
-  $('car-arch').textContent = `Тир ${spec.tier} · ${spec.archetype}`;
-  $('car-note').textContent = spec.note;
-
   const t402 = simulateRace(spec, { distance: 402, launchQuality: 1 });
   const t804 = simulateRace(spec, { distance: 804, launchQuality: 1 });
 
-  $('car-stats').innerHTML = [
-    stat('Мощность', `${spec.powerHp} л.с.`, '', spec.powerHp - base.powerHp),
-    stat('Масса', `${spec.mass} кг`, spec.mass < base.mass ? '−' : '', spec.mass - base.mass),
-    stat('Сцепление', spec.gripMu.toFixed(2), '', 0),
-    stat('1/4 мили', `${t402.time.toFixed(2)} с`, '', 0),
-  ].join('');
+  $('car-visual').innerHTML = carSvg(spec.color, spec.tier);
+  $('car-name').textContent = spec.name;
+  $('car-chips').innerHTML = `
+    <span class="pill pill--amber">Тир ${spec.tier}</span>
+    <span class="pill pill--teal">${driveLabel(spec.drive)}</span>
+    <span class="pill">${spec.archetype.length > 34 ? spec.archetype.slice(0, 32) + '…' : spec.archetype}</span>`;
+  $('car-note').textContent = spec.note;
 
-  // апгрейды
-  const partsEl = $('parts');
-  partsEl.innerHTML = '';
+  $('car-stats').innerHTML = statBlocks(spec, t402, base);
+
+  renderParts(owned, base);
+  renderTune(owned);
+  renderPredict(spec, t404(t402, t804));
+
+  $('parts-total').textContent = `полный пакет $${fmtMoney(fullUpgradeCost(base, app.career))}`;
+}
+
+const t404 = (a, b) => ({ q: a, h: b });
+
+/** Шкалы нормализуются по своему тиру — иначе полоски всегда почти пустые. */
+function refsFor(spec) {
+  const peers = CARS.filter((c) => c.tier === spec.tier);
+  const max = (key) => Math.max(...peers.map((c) => c[key]));
+  return {
+    power: max('powerHp') * 1.35,
+    mass: max('mass') * 1.25,
+    grip: max('gripMu') * 1.15,
+    time: 22,
+  };
+}
+
+function statBlocks(spec, t402, base) {
+  const ref = refsFor(spec);
+  const speedScore = Math.max(0, Math.min(1, (ref.time - t402.time) / (ref.time - 7.5)));
+  return [
+    statRow('Мощность', spec.powerHp, ref.power, `${spec.powerHp} л.с.`, spec.powerHp - base.powerHp),
+    statRow('Масса', spec.mass, ref.mass, `${spec.mass} кг`, spec.mass - base.mass, true),
+    statRow('Сцепление', spec.gripMu, ref.grip, spec.gripMu.toFixed(2)),
+    statRow('1/4 мили', speedScore * 100, 100, `${t402.time.toFixed(2)} с`, 0, true),
+  ].join('');
+}
+
+function statRow(name, value, max, label, delta = 0, invert = false) {
+  const pct = Math.max(4, Math.min(100, (value / max) * 100));
+  const mod = `${invert ? ' stat-fill--amber' : ''}`;
+  const deltaHtml = delta ? `<em>${delta > 0 ? '+' : ''}${Math.round(delta)}</em>` : '';
+  return `<div class="stat-row">
+    <span class="stat-name">${name}</span>
+    <span class="stat-track"><i class="stat-fill${mod}" style="width:${pct}%"></i></span>
+    <span class="stat-val">${label}${deltaHtml}</span>
+  </div>`;
+}
+
+function driveLabel(d) {
+  return { RWD: 'задний привод', AWD: 'полный привод', FWD: 'передний привод' }[d] ?? d;
+}
+
+function renderParts(owned, base) {
+  const s = app.save;
+  const wrap = $('parts');
+  wrap.innerHTML = '';
   for (const p of PARTS) {
     const stage = owned.upgrades[p.id] ?? 0;
     const maxed = stage >= MAX_STAGE;
@@ -215,44 +279,32 @@ function renderGarage() {
       </button>`;
     if (!maxed) {
       row.querySelector('button').onclick = () => {
-        if (s.cash < cost) return;
+        if (s.cash < cost) { toast('Не хватает денег — нужен ещё заезд', 'warn'); return; }
         s.cash -= cost;
         owned.upgrades[p.id] = stage + 1;
         writeSave(s);
         renderGarage();
+        row.classList.add('part--pulse');
+        toast(`${p.name} → стадия ${stage + 1}`, 'ok');
       };
     }
-    partsEl.appendChild(row);
+    wrap.appendChild(row);
   }
-
-  // тюнинг
-  renderTune(owned);
-  renderPredict(spec);
-  $('btn-dealer').disabled = false;
-}
-
-function stat(k, v, sign, delta) {
-  const dd = delta !== 0 && Number.isFinite(delta) ? `<span style="color:${delta > 0 ? 'var(--green)' : 'var(--red)'};font-size:10px"> ${delta > 0 ? '+' : ''}${delta}</span>` : '';
-  return `<div class="stat"><div class="stat-k">${k}</div><div class="stat-v">${v}${dd}</div></div>`;
-}
-
-function driveLabel(d) {
-  return { RWD: 'задний привод', AWD: 'полный привод', FWD: 'передний привод' }[d] ?? d;
 }
 
 function renderTune(owned) {
   const el = $('tune');
   el.innerHTML = `
     <div class="tune-row">
-      <label>Нитро: мощность ↔ длительность <b id="tn-v"></b></label>
+      <label>Нитро · мощность ↔ длина <b id="tn-v"></b></label>
       <input type="range" min="0" max="100" value="${owned.tuned.nitro * 100}" id="tn-nitro">
     </div>
     <div class="tune-row">
-      <label>Редуктор: разгон ↔ максималка <b id="td-v"></b></label>
+      <label>Редуктор · разгон ↔ скорость <b id="td-v"></b></label>
       <input type="range" min="0" max="100" value="${owned.tuned.drive * 100}" id="tn-drive">
     </div>
     <div class="tune-row">
-      <label>Давление в шинах: сцепление ↔ разгон <b id="tt-v"></b></label>
+      <label>Шины · сцепление ↔ разгон <b id="tt-v"></b></label>
       <input type="range" min="0" max="100" value="${owned.tuned.tire * 100}" id="tn-tire">
     </div>`;
 
@@ -261,67 +313,48 @@ function renderTune(owned) {
     owned.tuned.nitro = +$('tn-nitro').value / 100;
     owned.tuned.drive = +$('tn-drive').value / 100;
     owned.tuned.tire = +$('tn-tire').value / 100;
-    $('tn-v').textContent = `${Math.round(100 - owned.tuned.nitro * 100)}% / ${Math.round(owned.tuned.nitro * 100)}%`;
+    $('tn-v').textContent = `${Math.round(100 - owned.tuned.nitro * 100)} / ${Math.round(owned.tuned.nitro * 100)}`;
     $('td-v').textContent = `${Math.round(100 - owned.tuned.drive * 100)} / ${Math.round(owned.tuned.drive * 100)}`;
     $('tt-v').textContent = `${Math.round(100 - owned.tuned.tire * 100)} / ${Math.round(owned.tuned.tire * 100)}`;
+
     const spec = specFor(owned, app.career);
-    renderPredict(spec);
-    $('car-stats').innerHTML = [
-      stat('Мощность', `${spec.powerHp} л.с.`, '', spec.powerHp - baseCar.powerHp),
-      stat('Масса', `${spec.mass} кг`, '', spec.mass - baseCar.mass),
-      stat('Сцепление', spec.gripMu.toFixed(2), '', 0),
-      stat('1/4 мили', `${simulateRace(spec, { distance: 402, launchQuality: 1 }).time.toFixed(2)} с`, '', 0),
-    ].join('');
+    const q = simulateRace(spec, { distance: 402, launchQuality: 1 });
+    const h = simulateRace(spec, { distance: 804, launchQuality: 1 });
+    $('car-stats').innerHTML = statBlocks(spec, q, baseCar);
+    renderPredict(spec, { q, h });
     writeSave(app.save);
   };
+
   ['tn-nitro', 'tn-drive', 'tn-tire'].forEach((id) => $(id).addEventListener('input', refresh));
   refresh();
 }
 
-function renderPredict(spec) {
-  const q = simulateRace(spec, { distance: 402, launchQuality: 1 });
-  const h = simulateRace(spec, { distance: 804, launchQuality: 1 });
-  $('predict').innerHTML = [
-    '<div class="stat"><div class="stat-k">1/4 мили</div><div class="stat-v">' + q.time.toFixed(2) + ' с</div></div>',
-    '<div class="stat"><div class="stat-k">1/2 мили</div><div class="stat-v">' + h.time.toFixed(2) + ' с</div></div>',
-    '<div class="stat"><div class="stat-k">Максималка</div><div class="stat-v">' + Math.round(h.topSpeedKmh) + ' км/ч</div></div>',
-    '<div class="stat"><div class="stat-k">Привод</div><div class="stat-v" style="font-size:13px">' + spec.drive + '</div></div>',
-  ].join('');
+function renderPredict(spec, { q, h }) {
+  $('predict').innerHTML = `
+    <div class="box"><div class="k">1/4 мили</div><div class="v">${q.time.toFixed(2)}<small>с</small></div></div>
+    <div class="box"><div class="k">1/2 мили</div><div class="v">${h.time.toFixed(2)}<small>с</small></div></div>
+    <div class="box"><div class="k">Максималка</div><div class="v">${Math.round(h.topSpeedKmh)}<small>км/ч</small></div></div>
+    <div class="box"><div class="k">Привод</div><div class="v" style="font-size:12px">${spec.drive}</div></div>`;
 }
 
-function carSvg(color) {
-  return `<svg viewBox="0 0 240 90" xmlns="http://www.w3.org/2000/svg">
-    <defs>
-      <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="${color}"/>
-        <stop offset="1" stop-color="#000" stop-opacity=".75"/>
-      </linearGradient>
-    </defs>
-    <ellipse cx="120" cy="76" rx="92" ry="7" fill="#000" opacity=".45"/>
-    <path d="M28 62 Q30 44 52 42 L74 30 Q86 22 108 21 L150 21 Q172 23 184 34 L204 46 Q214 50 213 62 L213 66 Q213 70 208 70 L34 70 Q28 70 28 66 Z"
-      fill="url(#g)" stroke="rgba(255,255,255,.10)"/>
-    <path d="M84 33 Q92 26 110 25 L148 25 Q164 27 174 36 L96 36 Z" fill="rgba(150,200,235,.30)"/>
-    <circle cx="66" cy="70" r="15" fill="#0b0d11" stroke="#2a313a" stroke-width="3"/>
-    <circle cx="66" cy="70" r="6" fill="#39424e"/>
-    <circle cx="172" cy="70" r="15" fill="#0b0d11" stroke="#2a313a" stroke-width="3"/>
-    <circle cx="172" cy="70" r="6" fill="#39424e"/>
-    <rect x="196" y="50" width="14" height="7" rx="2" fill="#ff4b3a" opacity=".85"/>
-    <rect x="34" y="66" width="26" height="4" rx="2" fill="#2a313a"/>
-  </svg>`;
+function setMoney(el, value) {
+  el.textContent = value.toLocaleString('ru-RU');
 }
 
-// ---------------- ГОНКА ----------------
+// ============ ГОНКА ============
 const raceEls = {
   canvas: $('race-canvas'),
-  needle: $('tach-needle'),
-  zone: $('tach-zone'),
   speed: $('hud-speed'),
   gear: $('hud-gear'),
   dist: $('dist-fill'),
-  nitro: $('nitro-fill'),
-  nitroBar: document.querySelector('.nitro-bar'),
+  nitroPad: $('pad-nitro'),
   gap: $('hud-gap'),
   flash: $('race-flash'),
+  needle: $('tach-needle'),
+  zone: $('tach-zone'),
+  fill: $('tach-fill'),
+  ticks: $('tach-ticks'),
+  raceScreen: $('screen-race'),
 };
 
 function initRace() {
@@ -329,19 +362,13 @@ function initRace() {
   app.race.onFinish = onRaceFinish;
 }
 
-function opponentFor(spec, distance) {
+function opponentFor(spec) {
   const pool = carsByTier(spec.tier).filter((c) => c.id !== spec.id);
   const pick = pool[Math.floor(Math.random() * pool.length)] ?? spec;
   const progress = Math.min(1, app.save.races / 30);
-  // соперник слабее на старте тира и сильнее к концу — без читов, просто его апгрейды
   const upMul = 0.86 + progress * 0.26 + Math.random() * 0.06;
-  const oppSpec = {
-    ...pick,
-    powerHp: Math.round(pick.powerHp * upMul),
-    color: pick.color,
-  };
   return {
-    spec: oppSpec,
+    spec: { ...pick, powerHp: Math.round(pick.powerHp * upMul) },
     driver: { accuracy: 0.80 + progress * 0.16, earlyShift: 0.5 },
     name: pick.name,
   };
@@ -351,7 +378,7 @@ function startRace(mode, distance) {
   goFullscreen();
   const owned = activeOwned();
   const spec = specFor(owned, app.career);
-  const opp = opponentFor(spec, distance);
+  const opp = opponentFor(spec);
   app.lastRace = { mode, distance, opponentName: opp.name };
   showScreen('race');
   requestAnimationFrame(() => {
@@ -368,7 +395,6 @@ function startRace(mode, distance) {
 
 function onRaceFinish(r) {
   const owned = activeOwned();
-  const spec = specFor(owned, app.career);
   const base = carById(owned.carId);
   const cash = payout({
     car: base, mode: app.lastRace.mode, perfectShifts: r.perfectShifts, won: r.won, career: app.career,
@@ -379,45 +405,47 @@ function onRaceFinish(r) {
   if (r.won) app.save.wins += 1;
   writeSave(app.save);
 
-  $('result-title').textContent = r.won ? 'ПОБЕДА' : 'ПРОИГРЫШ';
+  $('result-badge').textContent = app.lastRace.distance === 402 ? '1/4 МИЛИ' : '1/2 МИЛИ';
+  $('result-title').textContent = r.won ? 'ПОБЕДА' : 'ПОРАЖЕНИЕ';
   $('result-title').className = `result-title ${r.won ? 'win' : 'lose'}`;
-  $('result-times').innerHTML = `
-    <div class="stat"><div class="stat-k">Твоё время</div><div class="stat-v">${r.playerTime.toFixed(2)} с</div></div>
-    <div class="stat"><div class="stat-k">Соперник</div><div class="stat-v">${r.opponentTime.toFixed(2)} с</div></div>`;
   const diff = r.playerTime - r.opponentTime;
+  $('result-diff').textContent = `${diff > 0 ? '+' : '−'}${Math.abs(diff).toFixed(2)} с от соперника`;
+  $('result-times').innerHTML = `
+    <div class="box"><div class="k">Твоё время</div><div class="v">${r.playerTime.toFixed(2)}<small>с</small></div></div>
+    <div class="box"><div class="k">Соперник</div><div class="v">${r.opponentTime.toFixed(2)}<small>с</small></div></div>`;
   $('result-stats').innerHTML = `
-    <div>Разница: <b>${diff > 0 ? '+' : ''}${diff.toFixed(2)} с</b></div>
     <div>Perfect shift: <b>${r.perfectShifts}</b> · промахи: <b>${r.badShifts}</b></div>
     <div>Скорость на финише: <b>${Math.round(r.playerSpeedAtFinish)} км/ч</b></div>
-    <div>Дистанция: <b>${app.lastRace.distance} м</b> · соперник: <b>${app.lastRace.opponentName}</b></div>`;
+    <div>Соперник: <b>${app.lastRace.opponentName}</b></div>
+    <div>Всего заездов: <b>${app.save.races}</b></div>`;
   $('result-payout').textContent = `+ $${cash.toLocaleString('ru-RU')}`;
 
-  setTimeout(() => showScreen('result'), 60);
+  setTimeout(() => showScreen('result'), 80);
 }
 
-// ---------------- ДИЛЕРШИП ----------------
+// ============ ДИЛЕРШИП ============
 function renderDealer() {
   const s = app.save;
-  $('d-cash').textContent = `$${fmtMoney(s.cash)}`;
+  $('d-cash').textContent = s.cash.toLocaleString('ru-RU');
   const grid = $('dealer-grid');
   grid.innerHTML = '';
   const maxTier = Math.max(...s.cars.map((c) => carById(c.carId).tier));
+
   for (const car of CARS.filter((c) => !c.locked && c.tier <= maxTier + 1)) {
     const ownedAlready = s.cars.some((c) => c.carId === car.id);
-    const locked = car.tier > maxTier + 1;
     const el = document.createElement('div');
     el.className = 'dealer-item';
     el.innerHTML = `
       <div>
-        <div class="dealer-name">${car.name} <span class="muted">тир ${car.tier}</span></div>
-        <div class="dealer-sub">${car.archetype} · ${driveLabel(car.drive)} · ${car.powerHp} л.с. · ${car.mass} кг</div>
+        <div class="dealer-name">${car.name} <span class="pill" style="font-size:8.5px">тир ${car.tier}</span></div>
+        <div class="dealer-sub">${car.archetype} · ${driveLabel(car.drive)} · ${car.powerHp} л.с.</div>
       </div>
       ${ownedAlready
         ? '<div class="dealer-owned">в гараже</div>'
         : `<button class="dealer-buy" ${s.cash < car.price ? 'disabled' : ''}>$${fmtMoney(car.price)}</button>`}`;
     if (!ownedAlready) {
       el.querySelector('button').onclick = () => {
-        if (s.cash < car.price) return;
+        if (s.cash < car.price) { toast('Не хватает денег', 'warn'); return; }
         s.cash -= car.price;
         s.cars.push({
           carId: car.id,
@@ -428,28 +456,28 @@ function renderDealer() {
         writeSave(s);
         renderDealer();
         renderGarage();
+        toast(`${car.name} — в гараже`, 'ok');
       };
     }
     grid.appendChild(el);
   }
 }
 
-// ---------------- СОБЫТИЯ ----------------
+// ============ СОБЫТИЯ ============
 function wire() {
-  $('load-go').addEventListener('click', () => {});
   $('btn-race-402').onclick = () => startRace('regulation', 402);
   $('btn-race-804').onclick = () => startRace('regulation', 804);
   $('btn-testrun').onclick = () => {
     const spec = specFor(activeOwned(), app.career);
     const q = simulateRace(spec, { distance: 402, launchQuality: 1 });
     const h = simulateRace(spec, { distance: 804, launchQuality: 1 });
-    alert(`Стенд (идеальное вождение):\n1/4 мили: ${q.time.toFixed(2)} с\n1/2 мили: ${h.time.toFixed(2)} с\nМаксималка: ${Math.round(h.topSpeedKmh)} км/ч`);
+    toast(`Стенд: ${q.time.toFixed(2)} с / ${h.time.toFixed(2)} с · ${Math.round(h.topSpeedKmh)} км/ч`);
   };
-  $('btn-fs').onclick = () => toggleFullscreen();
-  $('rotate-close').onclick = () => $('rotate-hint').classList.add('dismissed');
   $('btn-dealer').onclick = () => { renderDealer(); showScreen('dealer'); };
   $('btn-dealer-back').onclick = () => { renderGarage(); showScreen('garage'); };
   $('btn-result-ok').onclick = () => { app.race.stop(); renderGarage(); showScreen('garage'); };
+  $('btn-fs').onclick = () => toggleFullscreen();
+  $('rotate-close').onclick = () => $('rotate-hint').classList.add('dismissed');
   $('btn-reset').onclick = () => {
     if (!confirm('Удалить сохранение и выбрать карьеру заново?')) return;
     clearSave();
@@ -466,7 +494,7 @@ function wire() {
   $('pad-nitro').addEventListener('pointerdown', (e) => { e.preventDefault(); app.race.tapNitro(); });
 
   window.addEventListener('keydown', (e) => {
-    if (!$('screen-race').classList.contains('active')) return;
+    if (!$('screen-race').classList.contains('is-active')) return;
     if (e.code === 'Space') {
       e.preventDefault();
       if (app.race.phase === 'launch') app.race.tapLaunch();
@@ -476,11 +504,10 @@ function wire() {
   });
 }
 
-// ---------------- СТАРТ ----------------
+// ============ СТАРТ ============
 registerSW();
 initRace();
 wire();
 runLoading();
 
-// для отладки в консоли
 window.__app = app;

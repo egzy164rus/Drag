@@ -3,151 +3,198 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
-<title>DRAGPROTO</title>
+<title>DRAGPROTO — drag racing</title>
 
-<!-- PWA -->
 <link rel="manifest" href="manifest.webmanifest" />
-<meta name="theme-color" content="#08090c" />
+<meta name="theme-color" content="#05070b" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="DRAGPROTO" />
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png" />
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32" />
-<meta name="description" content="Прототип drag-рейсинг игры: 1/4 и 1/2 мили, тайминг переключений, тюнинг." />
+<meta name="description" content="Drag-рейсинг: 1/4 и 1/2 мили, тайминг переключений, тюнинг и прокачка." />
 
+<link rel="stylesheet" href="css/fonts.css" />
 <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
 <div id="app">
 
-  <!-- Подсказка повернуть телефон (только портрет) -->
+  <div class="ambient" aria-hidden="true">
+    <div class="ambient-glow ambient-glow--a"></div>
+    <div class="ambient-glow ambient-glow--b"></div>
+    <div class="ambient-grid"></div>
+  </div>
+
   <div class="rotate-hint" id="rotate-hint">
     <span class="rotate-icon">⟳</span>
-    <span>Поверни телефон горизонтально — игра рассчитана на альбомный режим</span>
+    <span>Поверни телефон горизонтально</span>
     <button class="rotate-close" id="rotate-close">✕</button>
   </div>
 
-  <!-- ЭКРАН 1: ЗАГРУЗКА -->
-  <section class="screen active" id="screen-loading">
-    <div class="load-wrap">
-      <div class="logo"><span class="logo-drag">DRAG</span><span class="logo-proto">PROTO</span></div>
-      <div class="logo-sub">прототип в духе CSR Racing · вертикальный срез</div>
-      <div class="load-bar"><div class="load-fill" id="load-fill"></div></div>
-      <div class="load-status" id="load-status">Инициализация…</div>
-      <div class="load-checks" id="load-checks"></div>
-      <button class="btn btn-primary hidden" id="load-go">ВЫБРАТЬ КАРЬЕРУ →</button>
-      <div class="load-foot">v0.2 · физика 60 Гц · все машины вымышленные</div>
+  <!-- ============ ЗАГРУЗКА ============ -->
+  <section class="screen screen--loading is-active" id="screen-loading">
+    <div class="load-lines" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="load">
+      <div class="logo">
+        <span class="logo-word"><span class="logo-a">DRAG</span><span class="logo-b">PROTO</span></span>
+        <span class="logo-rule"><i></i><i></i><i></i></span>
+      </div>
+      <div class="logo-sub">DRAG RACING · 1/4 &amp; 1/2 MILE</div>
+
+      <div class="load-panel">
+        <div class="load-bar"><span id="load-fill"></span></div>
+        <div class="load-meta">
+          <span id="load-status">Инициализация…</span>
+          <span class="load-pct" id="load-pct">0%</span>
+        </div>
+        <ul class="load-checks" id="load-checks"></ul>
+      </div>
+
+      <button class="btn btn-primary btn-lg hidden" id="load-go">ВЫБРАТЬ КАРЬЕРУ</button>
+      <div class="load-foot">v0.3 · физика 60 Гц · все автомобили вымышлены</div>
     </div>
   </section>
 
-  <!-- ЭКРАН 2: ВЫБОР КАРЬЕРЫ -->
+  <!-- ============ КАРЬЕРА ============ -->
   <section class="screen" id="screen-career">
-    <div class="topbar">
-      <div class="topbar-title">Выбор карьеры</div>
+    <header class="topbar">
+      <div class="brand">DRAG<b>PROTO</b></div>
+      <div class="topbar-title">Карьера</div>
       <div class="topbar-right" id="career-save-slot"></div>
+    </header>
+
+    <div class="career-intro">
+      <h1>Выбери свою историю</h1>
+      <p>Стартовая машина, бюджет и постоянные бонусы. Обратно дороги не будет.</p>
     </div>
-    <p class="hint">Карьера определяет стартовую машину, деньги и постоянные бонусы. Поменять потом нельзя.</p>
+
     <div class="career-grid" id="career-grid"></div>
   </section>
 
-  <!-- ЭКРАН 3: ГАРАЖ -->
+  <!-- ============ ГАРАЖ ============ -->
   <section class="screen" id="screen-garage">
-    <div class="topbar">
-      <div class="topbar-title" id="garage-career">Гараж</div>
+    <header class="topbar">
+      <div class="brand">DRAG<b>PROTO</b></div>
       <div class="wallet">
-        <span class="chip chip-cash" id="w-cash">0</span>
-        <span class="chip chip-gold" id="w-gold">0</span>
-        <button class="btn btn-ghost btn-xs" id="btn-fs" title="Полный экран">⛶</button>
-        <button class="btn btn-ghost btn-xs" id="btn-reset" title="Начать заново">⟲</button>
+        <span class="chip chip-cash"><i class="ic-cash"></i><span id="w-cash">0</span></span>
+        <span class="chip chip-gold"><i class="ic-gold"></i><span id="w-gold">0</span></span>
+        <button class="icon-btn" id="btn-fs" title="Полный экран" aria-label="Полный экран">⛶</button>
+        <button class="icon-btn" id="btn-reset" title="Начать заново" aria-label="Сброс">⟲</button>
       </div>
-    </div>
+    </header>
 
     <div class="garage-grid">
-      <div class="panel car-panel">
-        <div class="car-visual" id="car-visual"></div>
-        <div class="car-name" id="car-name">—</div>
-        <div class="car-arch" id="car-arch">—</div>
-        <div class="stat-grid" id="car-stats"></div>
-        <div class="car-note" id="car-note"></div>
-      </div>
+      <section class="panel hero">
+        <div class="car-stage">
+          <div class="stage-spot"></div>
+          <div class="car-wrap" id="car-visual"></div>
+          <div class="stage-floor"></div>
+        </div>
+        <div class="hero-head">
+          <h2 id="car-name">—</h2>
+          <div class="chips-row" id="car-chips"></div>
+        </div>
+        <div class="stat-list" id="car-stats"></div>
+        <p class="car-note" id="car-note"></p>
+      </section>
 
-      <div class="panel scrollable">
-        <div class="panel-title">Апгрейды</div>
+      <section class="panel parts-panel">
+        <div class="panel-head">
+          <span class="panel-title">Апгрейды</span>
+          <span class="panel-hint" id="parts-total"></span>
+        </div>
         <div class="parts" id="parts"></div>
-      </div>
+      </section>
 
-      <div class="panel scrollable">
-        <div class="panel-title">Тюнинг <span class="muted">— тяни ползунки</span></div>
+      <section class="panel tune-panel">
+        <div class="panel-head"><span class="panel-title">Тюнинг</span></div>
         <div class="tune" id="tune"></div>
-        <div class="panel-title mt">Прогноз <span class="muted">(стенд)</span></div>
+        <div class="panel-head mt"><span class="panel-title">Стенд</span><span class="panel-hint">идеальное вождение</span></div>
         <div class="predict" id="predict"></div>
-        <button class="btn btn-ghost btn-sm" id="btn-testrun">ПРОГНАТЬ НА СТЕНДЕ</button>
-      </div>
+        <button class="btn btn-ghost btn-sm" id="btn-testrun">Пересчитать точно</button>
+      </section>
     </div>
 
     <div class="race-actions">
-      <button class="btn btn-primary" id="btn-race-402">ЗАЕЗД 1/4 МИЛИ</button>
-      <button class="btn btn-secondary" id="btn-race-804">ЗАЕЗД 1/2 МИЛИ</button>
-      <button class="btn btn-ghost" id="btn-dealer">ДИЛЕРШИП</button>
+      <button class="btn btn-primary" id="btn-race-402"><span>Заезд</span><small>1/4 мили</small></button>
+      <button class="btn btn-secondary" id="btn-race-804"><span>Заезд</span><small>1/2 мили</small></button>
+      <button class="btn btn-ghost" id="btn-dealer"><span>Дилершип</span><small>новые машины</small></button>
     </div>
   </section>
 
-  <!-- ЭКРАН 4: ГОНКА -->
-  <section class="screen race" id="screen-race">
+  <!-- ============ ГОНКА ============ -->
+  <section class="screen screen--race" id="screen-race">
     <canvas id="race-canvas"></canvas>
 
     <div class="hud">
-      <div class="dist-wrap"><div class="dist-bar"><div class="dist-fill" id="dist-fill"></div></div></div>
+      <div class="hud-progress"><span id="dist-fill"></span></div>
 
-      <div class="hud-left">
-        <div class="speedo"><span id="hud-speed">0</span><small>км/ч</small></div>
-        <div class="gap" id="hud-gap">—</div>
+      <div class="hud-speed">
+        <b id="hud-speed">0</b><span>км/ч</span>
       </div>
 
-      <div class="hud-right">
-        <div class="gear-box"><span id="hud-gear">1</span><small>передача</small></div>
-      </div>
+      <div class="hud-gap" id="hud-gap">—</div>
 
-      <div class="hud-bottom">
-        <div class="tach">
-          <div class="tach-zone" id="tach-zone"></div>
-          <div class="tach-needle" id="tach-needle"></div>
-          <div class="tach-ticks"></div>
+      <div class="tachometer" id="tach">
+        <svg class="tach-svg" viewBox="0 0 200 122" aria-hidden="true">
+          <defs>
+            <linearGradient id="tachTrack" x1="0" y1="1" x2="1" y2="0">
+              <stop offset="0" stop-color="#1a2430" />
+              <stop offset="1" stop-color="#2c3a49" />
+            </linearGradient>
+            <linearGradient id="tachFill" x1="0" y1="1" x2="1" y2="0">
+              <stop offset="0" stop-color="#1d7fa8" />
+              <stop offset="1" stop-color="#5fe3ff" />
+            </linearGradient>
+          </defs>
+          <path class="tach-track" d="M22 111 A 78 78 0 1 1 178 111" pathLength="100" />
+          <path class="tach-fill" id="tach-fill" d="M22 111 A 78 78 0 1 1 178 111" pathLength="100" stroke-dasharray="0 100" />
+          <path class="tach-zone" id="tach-zone" d="M22 111 A 78 78 0 1 1 178 111" pathLength="100" stroke-dasharray="0 100" />
+          <g id="tach-ticks"></g>
+        </svg>
+        <div class="tach-needle" id="tach-needle"></div>
+        <div class="tach-core">
+          <b id="hud-gear">1</b>
+          <span>GEAR</span>
         </div>
-        <div class="nitro-bar"><div class="nitro-fill" id="nitro-fill"></div><span>NITRO</span></div>
       </div>
-    </div>
 
-    <div class="race-flash" id="race-flash"></div>
+      <div class="race-flash" id="race-flash"></div>
 
-    <div class="race-controls">
-      <button class="pad pad-nitro" id="pad-nitro">N<br><small>нитро</small></button>
-      <button class="pad pad-shift" id="pad-shift">SHIFT<br><small>передача</small></button>
+      <div class="controls">
+        <button class="pad-nos" id="pad-nitro"><i></i><span>NOS</span></button>
+        <button class="pad-shift" id="pad-shift"><span>SHIFT</span><small>передача</small></button>
+      </div>
     </div>
   </section>
 
-  <!-- ЭКРАН 5: РЕЗУЛЬТАТ -->
+  <!-- ============ РЕЗУЛЬТАТ ============ -->
   <section class="screen" id="screen-result">
-    <div class="result-wrap">
-      <div class="result-title" id="result-title">ФИНИШ</div>
+    <div class="result">
+      <div class="result-badge" id="result-badge">ФИНИШ</div>
+      <h2 class="result-title" id="result-title">ЗАЕЗД</h2>
+      <div class="result-diff" id="result-diff"></div>
       <div class="result-times" id="result-times"></div>
       <div class="result-stats" id="result-stats"></div>
-      <div class="result-payout" id="result-payout"></div>
-      <button class="btn btn-primary" id="btn-result-ok">В ГАРАЖ</button>
+      <div class="result-payout" id="result-payout">+$0</div>
+      <button class="btn btn-primary btn-lg" id="btn-result-ok">В ГАРАЖ</button>
     </div>
   </section>
 
-  <!-- ЭКРАН 6: ДИЛЕРШИП -->
+  <!-- ============ ДИЛЕРШИП ============ -->
   <section class="screen" id="screen-dealer">
-    <div class="topbar">
+    <header class="topbar">
+      <div class="brand">DRAG<b>PROTO</b></div>
       <div class="topbar-title">Дилершип</div>
-      <div class="wallet"><span class="chip chip-cash" id="d-cash">0</span></div>
-    </div>
-    <div class="dealer-grid scrollable" id="dealer-grid"></div>
-    <button class="btn btn-ghost" id="btn-dealer-back">← НАЗАД</button>
+      <div class="wallet"><span class="chip chip-cash"><i class="ic-cash"></i><span id="d-cash">0</span></span></div>
+    </header>
+    <div class="dealer-grid" id="dealer-grid"></div>
+    <button class="btn btn-ghost dealer-back" id="btn-dealer-back">← Назад в гараж</button>
   </section>
 
+  <div class="toast-stack" id="toasts" aria-live="polite"></div>
 </div>
 <script type="module" src="js/main.js"></script>
 </body>

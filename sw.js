@@ -4,6 +4,8 @@ const ASSETS = [
   './',
   './index.html',
   './css/style.css',
+  './css/fonts.css',
+  './js/ui/carSvg.js',
   './js/main.js',
   './js/state.js',
   './js/data/cars.js',
@@ -15,6 +17,14 @@ const ASSETS = [
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
   './icons/apple-touch-icon-180.png',
+  './fonts/russo-cyrillic.woff2',
+  './fonts/russo-latin.woff2',
+  './fonts/inter-400-cyrillic.woff2',
+  './fonts/inter-400-latin.woff2',
+  './fonts/inter-600-cyrillic.woff2',
+  './fonts/inter-600-latin.woff2',
+  './fonts/mono-700-cyrillic.woff2',
+  './fonts/mono-700-latin.woff2',
 ];
 
 self.addEventListener('install', (e) => {
@@ -51,12 +61,20 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // статика: кеш → сеть
-  e.respondWith(
-    caches.match(req).then((hit) => hit || fetch(req).then((res) => {
-      const copy = res.clone();
-      caches.open(VERSION).then((c) => c.put(req, copy)).catch(() => {});
+  // статика: отдаём из кеша, но параллельно обновляем (stale-while-revalidate)
+  e.respondWith((async () => {
+    const cached = await caches.match(req);
+    const network = fetch(req).then((res) => {
+      if (res && res.status === 200) {
+        const copy = res.clone();
+        caches.open(VERSION).then((c) => c.put(req, copy)).catch(() => {});
+      }
       return res;
-    }).catch(() => hit))
-  );
+    });
+    if (cached) {
+      network.catch(() => {});
+      return cached;
+    }
+    return network.catch(() => cached);
+  })());
 });
