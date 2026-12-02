@@ -3,6 +3,7 @@ import { mountSeg } from './ui/seg.js';
 import { sfxShift, sfxNitro, sfxPress, sfxPop, primeAudio } from './ui/audio.js';
 import { CARS, carById, carsByTier } from './data/cars.js';
 import { CAREERS, careerById } from './data/careers.js';
+import { STORY, chapterAt, storyLength } from './data/story.js';
 import { RaceView } from './ui/race.js';
 import { carSvg } from './ui/carSvg.js';
 import { artOf, artImage, artSrc, loadArt } from './ui/carArt.js';
@@ -100,13 +101,25 @@ function toast(text, kind = '') {
 
 // ============ ЗАГРУЗКА ============
 const LOAD_STEPS = [
-  ['Чтение конфигов автопарка', 14],
-  ['Инициализация продольной физики', 30],
-  ['Расчёт кривых момента и передач', 46],
-  ['Построение ночного города', 62],
-  ['Компиляция материалов дороги', 76],
-  ['Прогрев интерфейса', 90],
+  ['Чтение конфигов автопарка', 12],
+  ['Инициализация продольной физики', 26],
+  ['Расчёт кривых момента и передач', 40],
+  ['Сборка фотореалистичных рендеров', 56],
+  ['Построение ночного города', 70],
+  ['Компиляция материалов дороги', 82],
+  ['Прогрев интерфейса', 92],
   ['Готово', 100],
+];
+
+const LOAD_TIPS = [
+  'Держи газ в зелёной зоне тахометра — старт получится мягче и быстрее.',
+  'Идеальное переключение — стрелка у самой красной зоны. Промахнулся — потерял корпус.',
+  'Нитро даёт лишь пару секунд: жми, когда уже держится сцепление.',
+  'Полмили — это не рывок, а терпение: первая передача тут живёт дольше.',
+  'Апгрейды дешевле у «Гаражной легенды» — там скидка 15% на все детали.',
+  'На 1/2 мили выигрывает не мощность, а поздние переключения без потерь.',
+  'Каждая глава сюжета даёт деньги, но и соперника сильнее предыдущего.',
+  'После финиша машина катится — не сбрасывай газ раньше времени.',
 ];
 
 function runLoading() {
@@ -114,17 +127,20 @@ function runLoading() {
   const status = $('load-status');
   const pct = $('load-pct');
   const list = $('load-checks');
+  const tip = $('load-tip');
   let i = 0;
+
+  tip.textContent = LOAD_TIPS[Math.floor(Math.random() * LOAD_TIPS.length)];
 
   const tick = () => {
     if (i >= LOAD_STEPS.length) {
       const saved = readSave();
       const btn = $('load-go');
       btn.classList.remove('hidden');
-      btn.textContent = saved ? 'ПРОДОЛЖИТЬ КАРЬЕРУ' : 'ВЫБРАТЬ КАРЬЕРУ';
+      btn.textContent = saved ? 'В МЕНЮ' : 'ВЫБРАТЬ КАРЬЕРУ';
       btn.onclick = () => {
         goFullscreen();
-        if (saved) { adoptSave(saved); renderGarage(); showScreen('garage'); }
+        if (saved) { adoptSave(saved); goMenu(); }
         else { renderCareers(); showScreen('career'); }
       };
       return;
@@ -135,11 +151,188 @@ function runLoading() {
     pct.textContent = `${value}%`;
     const li = document.createElement('li');
     li.textContent = text;
+    li.style.animationDelay = '0ms';
+    if (i > 0) list.lastElementChild?.classList.add('done');
     list.appendChild(li);
     i += 1;
-    setTimeout(tick, 210 + Math.random() * 260);
+    setTimeout(tick, 170 + Math.random() * 220);
   };
   tick();
+}
+
+// ============ ГЛАВНОЕ МЕНЮ ============
+function goMenu() {
+  renderMenu();
+  showScreen('menu');
+}
+
+function renderMenu() {
+  const s = app.save;
+  if (!s) return;
+  $('m-cash').textContent = s.cash.toLocaleString('ru-RU');
+  $('m-gold').textContent = s.gold;
+  $('menu-career').textContent = app.career.name;
+
+  const total = storyLength(app.career.id);
+  const idx = Math.min(s.story.chapter, total);
+  const ch = chapterAt(app.career.id, idx);
+  const done = idx >= total;
+
+  $('tile-story-sub').textContent = `${idx} из ${total} глав`;
+  $('menu-kicker').textContent = done ? `Сюжет пройден · ${total} из ${total}` : `Глава ${idx + 1} из ${total}`;
+  $('menu-title').textContent = done ? app.career.name : ch.title;
+  $('menu-sub').textContent = done
+    ? 'Все соперники позади. Можно переигрывать главы, прокачивать гараж и гонять свободно.'
+    : `Соперник: ${ch.rival} · ${carById(ch.rivalCar).name} · ${ch.distance === 402 ? '1/4' : '1/2'} мили · приз $${ch.reward.toLocaleString('ru-RU')}`;
+  $('btn-story').textContent = done ? 'СЮЖЕТ · ВСЕ ГЛАВЫ' : 'ПРОДОЛЖИТЬ СЮЖЕТ';
+
+  // сводка по активной машине — как карточка авто в меню CSR
+  const spec = specFor(activeOwned(), app.career);
+  const q = simulateRace(spec, { distance: 402, launchQuality: 1 });
+  $('menu-stats').innerHTML = `
+    <div class="mstat"><span class="mstat-k">Машина</span><b class="mstat-v">${spec.name}</b></div>
+    <div class="mstat"><span class="mstat-k">Мощность</span><b class="mstat-v">${Math.round(spec.powerHp)}<small>л.с.</small></b></div>
+    <div class="mstat"><span class="mstat-k">1/4 мили</span><b class="mstat-v">${q.time.toFixed(2)}<small>с</small></b></div>
+    <div class="mstat"><span class="mstat-k">Привод</span><b class="mstat-v mstat-v--txt">${spec.drive}</b></div>`;
+
+  // машина на подиуме
+  const wrap = $('menu-car');
+  const cls = artOf(spec);
+  const hero = artImage(cls, 'hero');
+  wrap.innerHTML = '';
+  if (hero) {
+    const img = document.createElement('img');
+    img.className = 'car-hero';
+    img.src = hero.src;
+    img.alt = spec.name;
+    img.draggable = false;
+    wrap.appendChild(img);
+  } else {
+    wrap.innerHTML = carSvg(spec.color, spec.tier);
+    loadArt([cls]).then(() => { if ($('screen-menu').classList.contains('is-active')) renderMenu(); });
+  }
+}
+
+// ============ ДИАЛОГ ============
+const dlg = { lines: [], i: 0, onGo: null };
+
+function openDialogue({ name, tag, lines, goLabel = 'ДАЛЬШЕ', onGo }) {
+  dlg.lines = (lines ?? []).filter(Boolean);
+  dlg.i = 0;
+  dlg.onGo = onGo;
+  $('dlg-name').textContent = name;
+  $('dlg-tag').textContent = tag;
+  $('dlg-ava').textContent = (name.match(/[A-Za-zА-Яа-яЁё]/) ?? ['К'])[0].toUpperCase();
+  $('dlg-go').textContent = goLabel;
+  $('dialogue').classList.remove('hidden');
+  paintDialogue();
+}
+
+function paintDialogue() {
+  const text = $('dlg-text');
+  text.textContent = dlg.lines[dlg.i] ?? '';
+  text.classList.remove('in');
+  void text.offsetWidth;
+  text.classList.add('in');
+  $('dlg-step').textContent = dlg.lines.length > 1 ? `${dlg.i + 1} / ${dlg.lines.length}` : '';
+  const last = dlg.i >= dlg.lines.length - 1;
+  $('dlg-go').textContent = last ? (dlg._final ?? 'ДАЛЬШЕ') : 'ДАЛЬШЕ';
+}
+
+function dlgAdvance() {
+  if (dlg.i < dlg.lines.length - 1) {
+    dlg.i += 1;
+    paintDialogue();
+    return;
+  }
+  closeDialogue();
+  const fn = dlg.onGo;
+  dlg.onGo = null;
+  fn?.();
+}
+
+function closeDialogue() { $('dialogue').classList.add('hidden'); }
+
+// ============ СЮЖЕТ ============
+function renderStory() {
+  const s = app.save;
+  if (!s) return;
+  const line = STORY[app.career.id];
+  $('s-cash').textContent = s.cash.toLocaleString('ru-RU');
+  $('story-title').textContent = line?.title ?? 'Сюжет';
+  $('story-logline').textContent = line?.logline ?? '';
+
+  const total = storyLength(app.career.id);
+  const cur = s.story.chapter;
+  const list = $('story-list');
+  list.innerHTML = '';
+
+  for (let i = 0; i < total; i += 1) {
+    const ch = chapterAt(app.career.id, i);
+    const state = i < cur ? 'done' : i === cur ? 'current' : 'locked';
+    const rival = carById(ch.rivalCar);
+    const el = document.createElement('button');
+    el.className = `story-card is-${state}`;
+    el.innerHTML = `
+      <div class="story-num">${state === 'done' ? '✓' : i + 1}</div>
+      <div class="story-main">
+        <div class="story-ch-title">${ch.title}</div>
+        <div class="story-ch-rival">${ch.rival} · ${rival.name}</div>
+        <div class="story-ch-meta">
+          <span>${ch.distance === 402 ? '1/4 мили' : '1/2 мили'}</span>
+          <span>приз $${ch.reward.toLocaleString('ru-RU')}</span>
+          <span>тир ${rival.tier}</span>
+        </div>
+      </div>
+      <div class="story-thumb" data-cls="${artOf(rival)}"></div>
+      <div class="story-state">${state === 'locked' ? 'закрыто' : state === 'done' ? 'пройдено' : 'гонка'}</div>`;
+    const art = artImage(artOf(rival), 'side');
+    const thumb = el.querySelector('.story-thumb');
+    if (art) { const im = document.createElement('img'); im.src = art.src; im.alt = rival.name; im.draggable = false; thumb.appendChild(im); }
+    el.onclick = () => {
+      if (state === 'locked') { toast('Сначала пройди предыдущую главу'); return; }
+      playChapter(i);
+    };
+    list.appendChild(el);
+  }
+}
+
+function playChapter(index) {
+  const ch = chapterAt(app.career.id, index);
+  if (!ch) return;
+  const rival = carById(ch.rivalCar);
+  dlg._final = 'ПОГНАЛИ';
+  openDialogue({
+    name: ch.rival,
+    tag: `${ch.distance === 402 ? '1/4' : '1/2'} мили · ${rival.name}`,
+    lines: ch.before,
+    goLabel: 'ПОГНАЛИ',
+    onGo: () => startStoryRace(index),
+  });
+}
+
+function startStoryRace(index) {
+  const ch = chapterAt(app.career.id, index);
+  if (!ch) return;
+  const rival = carById(ch.rivalCar);
+  const base = stockSpec(rival);
+  const oppSpec = { ...base, powerHp: Math.round(base.powerHp * ch.rivalMul) };
+  app.lastRace = {
+    mode: 'story', distance: ch.distance, story: true, chapter: index,
+    opponentName: `${ch.rival} · ${rival.name}`,
+  };
+  goFullscreen();
+  showScreen('race');
+  requestAnimationFrame(() => {
+    app.race.resize();
+    app.race.start({
+      playerSpec: specFor(activeOwned(), app.career),
+      opponentSpec: oppSpec,
+      opponentDriver: { accuracy: ch.acc, earlyShift: 0.5 },
+      distance: ch.distance,
+      opponentName: rival.name,
+    });
+  });
 }
 
 // ============ КАРЬЕРА ============
@@ -172,8 +365,7 @@ function renderCareers() {
       app.save = newSave(c.id);
       writeSave(app.save);
       adoptSave(app.save);
-      renderGarage();
-      showScreen('garage');
+      goMenu();
       toast(`Карьера: ${c.name}`, 'ok');
     };
     grid.appendChild(el);
@@ -242,6 +434,45 @@ function renderGarage() {
   renderPredict(spec, t404(t402, t804));
 
   $('parts-total').textContent = `полный пакет $${fmtMoney(fullUpgradeCost(base, app.career))}`;
+  renderGarageStrip();
+}
+
+/** Нижняя лента своих машин: переключение активной + вход в магазин. */
+function renderGarageStrip() {
+  const strip = $('garage-strip');
+  if (!strip) return;
+  strip.innerHTML = '';
+
+  app.save.cars
+    .map((c) => ({ c, car: carById(c.carId) }))
+    .sort((a, b) => a.car.tier - b.car.tier || a.car.price - b.car.price)
+    .forEach(({ c, car }) => {
+      const el = document.createElement('button');
+      const active = c.carId === app.save.activeCarId;
+      el.className = `gs-car${active ? ' is-active' : ''}`;
+      el.style.setProperty('--gs-tier', `var(--t${car.tier})`);
+      const art = artImage(artOf(car), 'side');
+      el.innerHTML = `
+        <span class="gs-thumb"></span>
+        <span class="gs-txt"><b>${car.name}</b><small>Тир ${car.tier}</small></span>`;
+      const thumb = el.querySelector('.gs-thumb');
+      if (art) { const im = document.createElement('img'); im.src = art.src; im.alt = car.name; im.draggable = false; thumb.appendChild(im); }
+      else thumb.innerHTML = carSvg(car.color, car.tier);
+      el.onclick = () => {
+        if (active) return;
+        app.save.activeCarId = c.carId;
+        writeSave(app.save);
+        renderGarage();
+        toast(`Активная машина: ${car.name}`);
+      };
+      strip.appendChild(el);
+    });
+
+  const add = document.createElement('button');
+  add.className = 'gs-add';
+  add.innerHTML = '<span>+</span><small>МАГАЗИН</small>';
+  add.onclick = () => { dealer.tier = carById(activeOwned().carId).tier; dealer.index = 0; renderDealer(); showScreen('dealer'); };
+  strip.appendChild(add);
 }
 
 const t404 = (a, b) => ({ q: a, h: b });
@@ -437,16 +668,33 @@ function startRace(mode, distance) {
 function onRaceFinish(r) {
   const owned = activeOwned();
   const base = carById(owned.carId);
-  const cash = payout({
-    car: base, mode: app.lastRace.mode, perfectShifts: r.perfectShifts, won: r.won, career: app.career,
-  });
+  const story = !!app.lastRace.story;
+  const chapter = story ? chapterAt(app.career.id, app.lastRace.chapter) : null;
+
+  let cash;
+  if (story) {
+    cash = r.won ? chapter.reward : Math.round(chapter.reward * 0.15);
+  } else {
+    cash = payout({
+      car: base, mode: app.lastRace.mode, perfectShifts: r.perfectShifts, won: r.won, career: app.career,
+    });
+  }
 
   app.save.cash += cash;
   app.save.races += 1;
   if (r.won) app.save.wins += 1;
+
+  // продвижение по сюжету — только вперёд и только за победу
+  let advanced = false;
+  if (story && r.won && app.lastRace.chapter === app.save.story.chapter) {
+    app.save.story.chapter += 1;
+    advanced = true;
+  }
   writeSave(app.save);
 
-  $('result-badge').textContent = app.lastRace.distance === 402 ? '1/4 МИЛИ' : '1/2 МИЛИ';
+  $('result-badge').textContent = story
+    ? `ГЛАВА ${app.lastRace.chapter + 1} · ${app.lastRace.distance === 402 ? '1/4' : '1/2'} МИЛИ`
+    : (app.lastRace.distance === 402 ? '1/4 МИЛИ' : '1/2 МИЛИ');
   $('result-title').textContent = r.won ? 'ПОБЕДА' : 'ПОРАЖЕНИЕ';
   $('result-title').className = `result-title ${r.won ? 'win' : 'lose'}`;
   const diff = r.playerTime - r.opponentTime;
@@ -459,8 +707,22 @@ function onRaceFinish(r) {
     <div>Скорость на финише: <b>${Math.round(r.playerSpeedAtFinish)} км/ч</b></div>
     <div>Соперник: <b>${app.lastRace.opponentName}</b></div>
     <div>Всего заездов: <b>${app.save.races}</b></div>`;
-  $('result-payout').textContent = `+ $${cash.toLocaleString('ru-RU')}`;
+  $('result-payout').textContent = `+ $${cash.toLocaleString('ru-RU')}${story && r.won ? ' · приз за главу' : ''}`;
 
+  const storyEl = $('result-story');
+  if (story && r.won) {
+    const next = chapterAt(app.career.id, app.save.story.chapter);
+    storyEl.className = 'result-story';
+    storyEl.textContent = advanced ? (next ? `Глава пройдена. Дальше: «${next.title}» — ${next.rival}.` : 'Сюжет пройден до конца. Теперь ты — тот, кого боятся.') : 'Глава уже была пройдена — приз начислен, прогресс не сдвинулся.';
+  } else if (story) {
+    storyEl.className = 'result-story';
+    storyEl.textContent = 'Глава не пройдена. Прокачай машину или переключись точнее — и попробуй снова.';
+  } else {
+    storyEl.className = 'result-story hidden';
+    storyEl.textContent = '';
+  }
+
+  $('btn-result-ok').textContent = story ? 'ПРОДОЛЖИТЬ' : 'В ГАРАЖ';
   setTimeout(() => showScreen('result'), 80);
 }
 
@@ -631,6 +893,29 @@ function poke(el, ms = 150) {
 }
 
 function wire() {
+  // ---- меню ----
+  $('btn-menu-fs').onclick = () => toggleFullscreen();
+  $('tile-garage').onclick = () => { renderGarage(); showScreen('garage'); };
+  $('tile-dealer').onclick = () => {
+    dealer.tier = carById(activeOwned().carId).tier;
+    dealer.index = 0;
+    renderDealer();
+    showScreen('dealer');
+  };
+  $('tile-story').onclick = () => { renderStory(); showScreen('story'); };
+  $('btn-story').onclick = () => {
+    const ch = chapterAt(app.career.id, app.save.story.chapter);
+    if (!ch) { renderStory(); showScreen('story'); return; }
+    playChapter(app.save.story.chapter);
+  };
+  $('btn-free-race').onclick = () => { renderGarage(); showScreen('garage'); };
+
+  // ---- сюжет ----
+  $('btn-story-back').onclick = () => goMenu();
+  $('btn-garage-menu').onclick = () => goMenu();
+  $('dlg-go').onclick = () => dlgAdvance();
+  $('dialogue').addEventListener('click', (e) => { if (e.target === $('dialogue')) dlgAdvance(); });
+
   $('btn-race-402').onclick = () => startRace('regulation', 402);
   $('btn-race-804').onclick = () => startRace('regulation', 804);
   $('btn-testrun').onclick = () => {
@@ -646,7 +931,18 @@ function wire() {
     showScreen('dealer');
   };
   $('btn-dealer-back').onclick = () => { renderGarage(); showScreen('garage'); };
-  $('btn-result-ok').onclick = () => { app.race.stop(); renderGarage(); showScreen('garage'); };
+  $('btn-result-ok').onclick = () => {
+    app.race.stop();
+    const wasStory = !!app.lastRace.story;
+    const ch = wasStory ? chapterAt(app.career.id, app.lastRace.chapter) : null;
+    if (wasStory && ch) {
+      dlg._final = 'В МЕНЮ';
+      openDialogue({ name: ch.rival, tag: 'после заезда', lines: ch.after, onGo: () => goMenu() });
+      return;
+    }
+    renderGarage();
+    showScreen('garage');
+  };
   $('btn-fs').onclick = () => toggleFullscreen();
   $('rotate-close').onclick = () => $('rotate-hint').classList.add('dismissed');
   $('btn-reset').onclick = () => {

@@ -35,13 +35,14 @@
 
   <!-- ============ ЗАГРУЗКА ============ -->
   <section class="screen screen--loading is-active" id="screen-loading">
-    <div class="load-lines" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="load-lines" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="load-bg" aria-hidden="true"></div>
     <div class="load">
       <div class="logo">
         <span class="logo-word"><span class="logo-a">DRAG</span><span class="logo-b">PROTO</span></span>
         <span class="logo-rule"><i></i><i></i><i></i></span>
       </div>
-      <div class="logo-sub">DRAG RACING · 1/4 &amp; 1/2 MILE</div>
+      <div class="logo-sub">DRAG RACING · 1/4 &amp; 1/2 MILE · 32 CARS</div>
 
       <div class="load-panel">
         <div class="load-bar"><span id="load-fill"></span></div>
@@ -50,11 +51,70 @@
           <span class="load-pct" id="load-pct">0%</span>
         </div>
         <ul class="load-checks" id="load-checks"></ul>
+        <p class="load-tip" id="load-tip"></p>
       </div>
 
-      <button class="btn btn-primary btn-lg hidden" id="load-go">ВЫБРАТЬ КАРЬЕРУ</button>
-      <div class="load-foot">v0.3 · физика 60 Гц · все автомобили вымышлены</div>
+      <button class="btn btn-primary btn-lg hidden" id="load-go">В МЕНЮ</button>
+      <div class="load-foot">v0.4 · физика 60 Гц · сюжет из 24 глав</div>
+
+      <div class="load-marques" aria-hidden="true">
+        <span>LADA</span><span>BMW</span><span>NISSAN</span><span>AUDI</span><span>PORSCHE</span>
+        <span>TOYOTA</span><span>SUBARU</span><span>FERRARI</span><span>McLAREN</span><span>BUGATTI</span>
+        <span>LADA</span><span>BMW</span><span>NISSAN</span><span>AUDI</span><span>PORSCHE</span>
+        <span>TOYOTA</span><span>SUBARU</span><span>FERRARI</span><span>McLAREN</span><span>BUGATTI</span>
+      </div>
     </div>
+  </section>
+
+  <!-- ============ ГЛАВНОЕ МЕНЮ ============ -->
+  <section class="screen" id="screen-menu">
+    <header class="topbar">
+      <div class="brand">DRAG<b>PROTO</b></div>
+      <div class="topbar-title" id="menu-career">Карьера</div>
+      <div class="wallet">
+        <span class="chip chip-cash"><i class="ic-cash"></i><span id="m-cash">0</span></span>
+        <span class="chip chip-gold"><i class="ic-gold"></i><span id="m-gold">0</span></span>
+        <button class="icon-btn" id="btn-menu-fs" title="Полный экран" aria-label="Полный экран"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/></svg></button>
+      </div>
+    </header>
+
+    <div class="menu-hero">
+      <div class="menu-stage">
+        <div class="stage-spot"></div>
+        <div class="car-wrap menu-car" id="menu-car"></div>
+        <div class="stage-floor"></div>
+      </div>
+      <div class="menu-hero-txt">
+        <div class="menu-kicker" id="menu-kicker">Глава 1 из 8</div>
+        <h1 class="menu-title" id="menu-title">Сюжет</h1>
+        <p class="menu-sub" id="menu-sub">—</p>
+        <div class="menu-stats" id="menu-stats"></div>
+        <div class="menu-actions">
+          <button class="btn btn-primary btn-lg" id="btn-story">ПРОДОЛЖИТЬ СЮЖЕТ</button>
+          <button class="btn btn-ghost" id="btn-free-race">Свободный заезд</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="menu-grid">
+      <button class="menu-tile" id="tile-story"><b>СЮЖЕТ</b><span id="tile-story-sub">24 главы</span></button>
+      <button class="menu-tile" id="tile-garage"><b>ГАРАЖ</b><span>апгрейды · тюнинг</span></button>
+      <button class="menu-tile" id="tile-dealer"><b>МАГАЗИН</b><span>32 автомобиля</span></button>
+    </div>
+  </section>
+
+  <!-- ============ СЮЖЕТ ============ -->
+  <section class="screen" id="screen-story">
+    <header class="topbar">
+      <div class="brand">DRAG<b>PROTO</b></div>
+      <div class="topbar-title" id="story-title">Сюжет</div>
+      <div class="wallet">
+        <span class="chip chip-cash"><i class="ic-cash"></i><span id="s-cash">0</span></span>
+        <button class="icon-btn" id="btn-story-back" aria-label="В меню">←</button>
+      </div>
+    </header>
+    <p class="story-logline" id="story-logline"></p>
+    <div class="story-list" id="story-list"></div>
   </section>
 
   <!-- ============ КАРЬЕРА ============ -->
@@ -80,7 +140,8 @@
       <div class="wallet">
         <span class="chip chip-cash"><i class="ic-cash"></i><span id="w-cash">0</span></span>
         <span class="chip chip-gold"><i class="ic-gold"></i><span id="w-gold">0</span></span>
-        <button class="icon-btn" id="btn-fs" title="Полный экран" aria-label="Полный экран">⛶</button>
+        <button class="icon-btn" id="btn-garage-menu" title="В меню" aria-label="В меню">←</button>
+        <button class="icon-btn" id="btn-fs" title="Полный экран" aria-label="Полный экран"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/></svg></button>
         <button class="icon-btn" id="btn-reset" title="Начать заново" aria-label="Сброс">⟲</button>
       </div>
     </header>
@@ -116,6 +177,8 @@
         <button class="btn btn-ghost btn-sm" id="btn-testrun">Пересчитать точно</button>
       </section>
     </div>
+
+    <div class="garage-strip" id="garage-strip" aria-label="Мои машины"></div>
 
     <div class="race-actions">
       <button class="btn btn-primary" id="btn-race-402"><span>Заезд</span><small>1/4 мили</small></button>
@@ -242,6 +305,7 @@
       <div class="result-times" id="result-times"></div>
       <div class="result-stats" id="result-stats"></div>
       <div class="result-payout" id="result-payout">+$0</div>
+      <p class="result-story hidden" id="result-story"></p>
       <button class="btn btn-primary btn-lg" id="btn-result-ok">В ГАРАЖ</button>
     </div>
   </section>
@@ -287,6 +351,18 @@
 
     <div class="dlr-strip" id="dlr-strip"></div>
   </section>
+
+  <!-- ============ ДИАЛОГ ============ -->
+  <div class="dialogue hidden" id="dialogue" role="dialog" aria-modal="true">
+    <div class="dlg-card">
+      <div class="dlg-ava" id="dlg-ava">К</div>
+      <div class="dlg-body">
+        <div class="dlg-head"><b id="dlg-name">Соперник</b><span id="dlg-tag">1/4 мили</span></div>
+        <p class="dlg-text" id="dlg-text">—</p>
+        <div class="dlg-nav"><button class="btn btn-primary" id="dlg-go">ПОГНАЛИ</button><span class="dlg-step" id="dlg-step"></span></div>
+      </div>
+    </div>
+  </div>
 
   <div class="toast-stack" id="toasts" aria-live="polite"></div>
 </div>

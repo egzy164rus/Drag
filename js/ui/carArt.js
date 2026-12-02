@@ -15,45 +15,16 @@ export const ART = {
 // Класс кузова по умолчанию для каждого тира — страховка, если у машины нет явного класса.
 const TIER_FALLBACK = { 1: 'retro', 2: 'hatch', 3: 'sedan', 4: 'muscle', 5: 'hyper' };
 
-// Соответствие «машина → класс кузова». Подбиралось по реальному прототипу (поле proto).
-const BY_CAR = {
-  // тир 1
-  ladna2107: 'retro',
-  moskvich2140: 'retro',
-  volga24: 'retro',
-  ladna2110: 'sedan',
-  nivka4x4: 'retro',
-  // тир 2
-  vesta: 'sedan',
-  civicek: 'hatch',
-  golfgt: 'hatch',
-  focusst: 'hatch',
-  // тир 3
-  bavaria46: 'sedan',
-  merkur32: 'sedan',
-  audas4: 'sedan',
-  impresa: 'sedan',
-  silvie: 'sedan',
-  // тир 4
-  bavaria60: 'muscle',
-  merkur63: 'muscle',
-  audars6: 'muscle',
-  stallion: 'muscle',
-  skylane34: 'muscle',
-  // тир 5
-  gtx35: 'hyper',
-  porsha991: 'hyper',
-  torro: 'hyper',
-  veyra: 'hyper',
-  spectre: 'hyper',
-};
+// Класс кузова: у машины есть явное поле cls, спрайты — по пяти классам.
+const CLS_TO_ART = { retro: 'retro', hatch: 'hatch', sedan: 'sedan', muscle: 'muscle', hyper: 'hyper', suv: 'retro' };
 
 const images = new Map(); // 'side:retro' → HTMLImageElement | null
 const night = new Map();  // 'retro' → canvas с ночным грейдингом
 
 export function artOf(car) {
   if (!car) return 'sedan';
-  return BY_CAR[car.id] ?? TIER_FALLBACK[car.tier] ?? 'sedan';
+  if (car.cls && CLS_TO_ART[car.cls]) return CLS_TO_ART[car.cls];
+  return car.id && ART[car.id] ? car.id : (TIER_FALLBACK[car.tier] ?? 'sedan');
 }
 
 export function artSrc(cls, view = 'hero') {

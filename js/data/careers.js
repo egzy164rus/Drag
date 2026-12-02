@@ -6,7 +6,7 @@ export const CAREERS = [
     name: 'Гаражная легенда',
     tag: 'Российский автопром',
     color: '#d99a3a',
-    startCar: 'ladna2107',
+    startCar: 'lada2107',
     startCash: 12000,
     startGold: 3,
     lines: [

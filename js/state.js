@@ -33,6 +33,7 @@ export function newSave(careerId) {
       tuned: { nitro: 0.5, drive: 0.5, tire: 0.5 },
     }],
     activeCarId: car.id,
+    story: { chapter: 0 },   // индекс следующей главы сюжета
     createdAt: Date.now(),
   };
 }
@@ -42,7 +43,9 @@ export function readSave() {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
     const s = JSON.parse(raw);
-    return s && s.version === 1 ? s : null;
+    if (!s || s.version !== 1) return null;
+    if (!s.story) s.story = { chapter: 0 };   // сохранения до сюжета
+    return s;
   } catch { return null; }
 }
 
