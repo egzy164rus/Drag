@@ -16,6 +16,34 @@ const app = {
   lastRace: { mode: 'regulation', distance: 402 },
 };
 
+// ---------------- PWA / ПОЛНЫЙ ЭКРАН ----------------
+function registerSW() {
+  if (!('serviceWorker' in navigator)) return;
+  const https = location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname);
+  if (!https) return;
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+
+/** Полный экран + попытка зафиксировать альбомную ориентацию (Android). */
+async function goFullscreen() {
+  try {
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+      await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    }
+  } catch { /* iOS Safari не поддерживает — работает режим PWA */ }
+  try { await screen.orientation?.lock?.('landscape'); } catch { /* не критично */ }
+}
+
+async function toggleFullscreen() {
+  if (document.fullscreenElement) {
+    try { await document.exitFullscreen(); } catch { /* ignore */ }
+  } else {
+    await goFullscreen();
+  }
+}
+
 // ---------------- ЭКРАНЫ ----------------
 function showScreen(id) {
   document.querySelectorAll('.screen').forEach((s) => s.classList.remove('active'));
@@ -45,6 +73,7 @@ function runLoading() {
       btn.classList.remove('hidden');
       btn.textContent = saved ? 'ПРОДОЛЖИТЬ КАРЬЕРУ →' : 'ВЫБРАТЬ КАРЬЕРУ →';
       btn.onclick = () => {
+        goFullscreen();
         if (saved) { adoptSave(saved); renderGarage(); showScreen('garage'); }
         else { renderCareers(); showScreen('career'); }
       };
@@ -84,6 +113,7 @@ function renderCareers() {
       </div>`;
     el.onclick = () => {
       if (readSave() && !confirm('Сохранение будет перезаписано. Начать новую карьеру?')) return;
+      goFullscreen();
       app.save = newSave(c.id);
       writeSave(app.save);
       adoptSave(app.save);
@@ -284,6 +314,7 @@ function opponentFor(spec, distance) {
 }
 
 function startRace(mode, distance) {
+  goFullscreen();
   const owned = activeOwned();
   const spec = specFor(owned, app.career);
   const opp = opponentFor(spec, distance);
@@ -380,6 +411,8 @@ function wire() {
     const h = simulateRace(spec, { distance: 804, launchQuality: 1 });
     alert(`Стенд (идеальное вождение):\n1/4 мили: ${q.time.toFixed(2)} с\n1/2 мили: ${h.time.toFixed(2)} с\nМаксималка: ${Math.round(h.topSpeedKmh)} км/ч`);
   };
+  $('btn-fs').onclick = () => toggleFullscreen();
+  $('rotate-close').onclick = () => $('rotate-hint').classList.add('dismissed');
   $('btn-dealer').onclick = () => { renderDealer(); showScreen('dealer'); };
   $('btn-dealer-back').onclick = () => { renderGarage(); showScreen('garage'); };
   $('btn-result-ok').onclick = () => { app.race.stop(); renderGarage(); showScreen('garage'); };
@@ -410,6 +443,7 @@ function wire() {
 }
 
 // ---------------- СТАРТ ----------------
+registerSW();
 initRace();
 wire();
 runLoading();

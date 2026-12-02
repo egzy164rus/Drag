@@ -284,6 +284,82 @@ export class RaceView {
       ctx.stroke();
     }
 
+    // полосы асфальта — глубина сцены
+    for (let i = 0; i < 26; i++) {
+      const z1 = Z_NEAR + i * DASH_SPACING * 1.6 - (xPos % (DASH_SPACING * 1.6));
+      if (z1 < Z_NEAR * 0.95) continue;
+      const z2 = z1 + DASH_SPACING * 0.8;
+      const y1 = yAt(z1), y2 = yAt(z2);
+      if (y1 - y2 < 0.5) continue;
+      ctx.fillStyle = i % 2 ? 'rgba(255,255,255,.012)' : 'rgba(0,0,0,.05)';
+      ctx.beginPath();
+      ctx.moveTo(W / 2 - roadHalfAt(z1), y1);
+      ctx.lineTo(W / 2 + roadHalfAt(z1), y1);
+      ctx.lineTo(W / 2 + roadHalfAt(z2), y2);
+      ctx.lineTo(W / 2 - roadHalfAt(z2), y2);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // отбойники по краям
+    for (const side of [-1, 1]) {
+      const steps = 22;
+      ctx.beginPath();
+      for (let i = 0; i <= steps; i++) {
+        const z = Z_NEAR + Math.pow(i / steps, 2) * 240;
+        const x = W / 2 + side * roadHalfAt(z) * 1.04;
+        const y = yAt(z) - Math.max(0.8, 20 * (Z_NEAR / z));
+        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      }
+      for (let i = steps; i >= 0; i--) {
+        const z = Z_NEAR + Math.pow(i / steps, 2) * 240;
+        const x = W / 2 + side * roadHalfAt(z) * 1.04;
+        const y = yAt(z);
+        ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(120,132,148,.16)';
+      ctx.fill();
+
+      // столбики отбойника
+      ctx.strokeStyle = 'rgba(150,164,180,.22)';
+      ctx.lineWidth = 1;
+      for (let i = 1; i < 12; i++) {
+        const z = Z_NEAR + Math.pow(i / 12, 2) * 240;
+        const x = W / 2 + side * roadHalfAt(z) * 1.04;
+        const hh = Math.max(1, 20 * (Z_NEAR / z));
+        ctx.beginPath();
+        ctx.moveTo(x, yAt(z));
+        ctx.lineTo(x, yAt(z) - hh);
+        ctx.stroke();
+      }
+    }
+
+    // фонари вдоль трассы
+    const LAMP_GAP = 55;
+    for (let i = 0; i < 5; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const z = Z_NEAR + i * LAMP_GAP - (xPos % LAMP_GAP) * 0.15;
+      if (z < Z_NEAR * 1.1) continue;
+      const x = W / 2 + side * roadHalfAt(z) * 1.18;
+      const yBase = yAt(z);
+      const poleH = 62 * (Z_NEAR / z);
+      ctx.strokeStyle = 'rgba(120,132,148,.35)';
+      ctx.lineWidth = Math.max(1, 2.2 * (Z_NEAR / z));
+      ctx.beginPath();
+      ctx.moveTo(x, yBase);
+      ctx.lineTo(x, yBase - poleH);
+      ctx.stroke();
+      const g = ctx.createRadialGradient(x, yBase - poleH, 0, x, yBase - poleH, Math.max(8, poleH * 0.85));
+      g.addColorStop(0, 'rgba(255,205,130,.55)');
+      g.addColorStop(0.45, 'rgba(255,180,90,.14)');
+      g.addColorStop(1, 'rgba(255,170,80,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, yBase - poleH, Math.max(8, poleH * 0.85), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     // разметка
     const offset = xPos % DASH_SPACING;
     ctx.fillStyle = 'rgba(230,240,255,.55)';
@@ -315,21 +391,29 @@ export class RaceView {
       }
     }
 
+    // масштаб машин зависит от высоты экрана — в альбомном режиме они заметно крупнее
+    const isLandscape = W > H;
+    const carScale = isLandscape
+      ? Math.max(0.95, Math.min(1.85, H / 285))
+      : Math.max(0.85, Math.min(1.7, Math.min(W / 560, H / 330) * 1.15));
+    const playerY = H - (isLandscape ? Math.max(86, H * 0.23) : 112);
+
     // соперник: положение на экране привязано к разрыву в метрах (читаемость важнее перспективы)
     if (this.opponent && this.phase !== 'launch') {
       const gap = this.opponent.x - xPos;                 // >0 — соперник впереди
       const norm = Math.max(-0.55, Math.min(1, gap / 38));
       const lerp = (a, b, t) => a + (b - a) * t;
-      const yTop = lerp(H * 0.70, horizon + 34, Math.max(0, norm));
-      const y = norm < 0 ? lerp(H * 0.70, H + 30, -norm / 0.55) : yTop;
-      const scale = lerp(0.92, 0.22, Math.max(0, norm)) * (W / 420);
-      const cx = W / 2 - 40 * (W / 420);
+      const yBase = playerY - 14 * carScale;
+      const yTop = lerp(yBase, horizon + 30, Math.max(0, norm));
+      const y = norm < 0 ? lerp(yBase, H + 26, -norm / 0.55) : yTop;
+      const scale = carScale * lerp(0.86, 0.22, Math.max(0, norm));
+      const cx = W / 2 - Math.min(W * 0.16, 165) * (carScale / 1.5);
       if (y > horizon + 6) this.drawCar(ctx, cx, y, scale, this.opts.opponentSpec.color ?? '#8b2a2a', true);
     }
 
     // машина игрока
     const shake = v > 20 ? Math.sin(performance.now() / 40) * Math.min(2.2, v / 60) : 0;
-    this.drawCar(ctx, W / 2 + 34, H - 186 + shake, (W / 420) * 1.18, this.opts?.playerSpec?.color ?? '#cccccc', false, true);
+    this.drawCar(ctx, W / 2 + Math.min(W * 0.05, 54) * (carScale / 1.5), playerY + shake, carScale, this.opts?.playerSpec?.color ?? '#cccccc', false, true);
 
     // виньетка
     const vg = ctx.createRadialGradient(W / 2, H * 0.55, H * 0.25, W / 2, H * 0.55, H * 0.85);
@@ -339,58 +423,113 @@ export class RaceView {
     ctx.fillRect(0, 0, W, H);
   }
 
-  drawCar(ctx, cx, baseY, s, color, isOpponent, isPlayer) {
+  drawCar(ctx, cx, baseY, s, color, isOpponent) {
     const w = 118 * s;
-    const h = 52 * s;
+    const h = 56 * s;
     const y = baseY - h;
     ctx.save();
     ctx.translate(cx, y);
 
-    // тень
-    ctx.fillStyle = 'rgba(0,0,0,.55)';
+    // тень под машиной
+    ctx.fillStyle = 'rgba(0,0,0,.6)';
     ctx.beginPath();
-    ctx.ellipse(0, h + 8 * s, w * 0.52, 9 * s, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, h + 7 * s, w * 0.53, 10 * s, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // колёса
-    ctx.fillStyle = '#0a0c10';
-    ctx.fillRect(-w / 2 + 2 * s, h - 16 * s, 20 * s, 22 * s);
-    ctx.fillRect(w / 2 - 22 * s, h - 16 * s, 20 * s, 22 * s);
+    // колёса с покрышками и дисками
+    for (const sx of [-1, 1]) {
+      const wx = sx * (w / 2 - 12 * s) - 10 * s;
+      ctx.fillStyle = '#07080b';
+      this.roundRect(ctx, wx, h - 17 * s, 20 * s, 24 * s, 4 * s);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(150,160,175,.20)';
+      this.roundRect(ctx, wx + 4 * s, h - 12 * s, 12 * s, 12 * s, 3 * s);
+      ctx.fill();
+    }
 
     // кузов
     const body = ctx.createLinearGradient(0, 0, 0, h);
-    body.addColorStop(0, shade(color, 22));
-    body.addColorStop(0.55, color);
-    body.addColorStop(1, shade(color, -42));
+    body.addColorStop(0, shade(color, 30));
+    body.addColorStop(0.42, color);
+    body.addColorStop(0.85, shade(color, -34));
+    body.addColorStop(1, shade(color, -58));
     ctx.fillStyle = body;
-    this.roundRect(ctx, -w / 2, 0, w, h - 6 * s, 9 * s);
+    this.roundRect(ctx, -w / 2, 0, w, h - 8 * s, 11 * s);
     ctx.fill();
 
-    // крыша/стекло
-    ctx.fillStyle = 'rgba(18,26,38,.92)';
-    this.roundRect(ctx, -w * 0.32, 5 * s, w * 0.64, h * 0.36, 6 * s);
+    // блик по верху кузова
+    ctx.fillStyle = 'rgba(255,255,255,.12)';
+    this.roundRect(ctx, -w / 2 + 6 * s, 2.5 * s, w - 12 * s, 6 * s, 4 * s);
     ctx.fill();
 
-    // стопы
-    const glow = isOpponent ? 0.6 : 1;
-    ctx.fillStyle = `rgba(255,60,40,${0.55 * glow})`;
-    ctx.fillRect(-w / 2 + 8 * s, h * 0.52, 24 * s, 8 * s);
-    ctx.fillRect(w / 2 - 32 * s, h * 0.52, 24 * s, 8 * s);
-    ctx.shadowColor = 'rgba(255,60,40,.9)';
-    ctx.shadowBlur = 18 * s;
-    ctx.fillStyle = `rgba(255,80,60,${0.9 * glow})`;
-    ctx.fillRect(-w / 2 + 8 * s, h * 0.52, 24 * s, 8 * s);
-    ctx.fillRect(w / 2 - 32 * s, h * 0.52, 24 * s, 8 * s);
-    ctx.shadowBlur = 0;
+    // заднее стекло
+    const glass = ctx.createLinearGradient(0, 0, 0, h * 0.45);
+    glass.addColorStop(0, 'rgba(28,40,58,.95)');
+    glass.addColorStop(1, 'rgba(12,18,28,.95)');
+    ctx.fillStyle = glass;
+    this.roundRect(ctx, -w * 0.33, 4 * s, w * 0.66, h * 0.34, 7 * s);
+    ctx.fill();
+    // обогрев стекла
+    ctx.strokeStyle = 'rgba(255,255,255,.06)';
+    ctx.lineWidth = 1;
+    for (let i = 1; i < 4; i++) {
+      const yy = 4 * s + (h * 0.34 * i) / 4;
+      ctx.beginPath();
+      ctx.moveTo(-w * 0.28, yy);
+      ctx.lineTo(w * 0.28, yy);
+      ctx.stroke();
+    }
 
-    // шильдик-заглушка
-    ctx.fillStyle = 'rgba(220,230,240,.25)';
-    ctx.fillRect(-9 * s, h * 0.40, 18 * s, 4 * s);
+    // крышка багажника: линия и спойлер-губа
+    ctx.strokeStyle = 'rgba(0,0,0,.35)';
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.42, h * 0.46);
+    ctx.lineTo(w * 0.42, h * 0.46);
+    ctx.stroke();
 
-    // выхлоп
-    ctx.fillStyle = '#2a2f36';
-    ctx.fillRect(-w * 0.18, h - 9 * s, 10 * s, 5 * s);
-    ctx.fillRect(w * 0.10, h - 9 * s, 10 * s, 5 * s);
+    // фонари: два блока с каждой стороны + свечение
+    const glow = isOpponent ? 0.75 : 1;
+    const fy = h * 0.55;
+    for (const sx of [-1, 1]) {
+      const bx = sx < 0 ? -w / 2 + 7 * s : w / 2 - 43 * s;
+      ctx.shadowColor = `rgba(255,55,40,${0.85 * glow})`;
+      ctx.shadowBlur = 20 * s;
+      ctx.fillStyle = `rgba(255,72,52,${0.95 * glow})`;
+      this.roundRect(ctx, bx, fy, 36 * s, 9 * s, 3 * s);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = 'rgba(255,180,160,.55)';
+      this.roundRect(ctx, bx + 3 * s, fy + 2 * s, 12 * s, 4 * s, 2 * s);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(120,20,16,.9)';
+      this.roundRect(ctx, bx + 20 * s, fy + 2 * s, 12 * s, 4 * s, 2 * s);
+      ctx.fill();
+    }
+
+    // номерной знак и бампер
+    ctx.fillStyle = 'rgba(228,232,238,.72)';
+    this.roundRect(ctx, -13 * s, h * 0.70, 26 * s, 9 * s, 2 * s);
+    ctx.fill();
+    ctx.fillStyle = shade(color, -62);
+    this.roundRect(ctx, -w * 0.44, h * 0.84, w * 0.88, 8 * s, 4 * s);
+    ctx.fill();
+
+    // диффузор и выхлоп
+    ctx.fillStyle = 'rgba(0,0,0,.55)';
+    this.roundRect(ctx, -w * 0.22, h * 0.86, w * 0.44, 7 * s, 3 * s);
+    ctx.fill();
+    ctx.fillStyle = '#3a4048';
+    this.roundRect(ctx, -w * 0.18, h * 0.90, 11 * s, 5 * s, 2 * s);
+    ctx.fill();
+    this.roundRect(ctx, w * 0.07, h * 0.90, 11 * s, 5 * s, 2 * s);
+    ctx.fill();
+
+    // отражение стопов на асфальте
+    const refl = ctx.createLinearGradient(0, h, 0, h + 26 * s);
+    refl.addColorStop(0, `rgba(255,60,40,${0.20 * glow})`);
+    refl.addColorStop(1, 'rgba(255,60,40,0)');
+    ctx.fillStyle = refl;
+    ctx.fillRect(-w * 0.42, h, w * 0.84, 26 * s);
 
     ctx.restore();
   }
