@@ -23,6 +23,8 @@ const ASSETS = [
   './js/data/careers.js',
   './js/sim/engine.js',
   './js/ui/race.js',
+  './js/ui/seg.js',
+  './js/ui/audio.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',

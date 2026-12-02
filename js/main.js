@@ -1,4 +1,6 @@
 // Точка входа: экраны, экономика, связка UI ↔ симуляция.
+import { mountSeg } from './ui/seg.js';
+import { sfxShift, sfxNitro, sfxPress, primeAudio } from './ui/audio.js';
 import { CARS, carById, carsByTier } from './data/cars.js';
 import { CAREERS, careerById } from './data/careers.js';
 import { RaceView } from './ui/race.js';
@@ -374,6 +376,7 @@ const raceEls = {
   dist: $('dist-fill'),
   distRival: $('dist-rival'),
   nitroPad: $('pad-nitro'),
+  shiftPad: $('pad-shift'),
   gap: $('hud-gap'),
   time: $('hud-time'),
   flash: $('race-flash'),
@@ -382,6 +385,9 @@ const raceEls = {
   fill: $('tach-fill'),
   ticks: $('tach-ticks'),
   leds: $('tach-leds'),
+  speedSeg: $('hud-speed-seg'),
+  gearSeg: $('hud-gear-seg'),
+  tach: $('tach'),
   raceScreen: $('screen-race'),
 };
 
@@ -613,6 +619,13 @@ function dlrStatRow(name, value, max, label, delta = 0, digits = 0, invert = fal
 }
 
 // ============ СОБЫТИЯ ============
+function poke(el, ms = 150) {
+  if (!el) return;
+  el.classList.add('pressed');
+  clearTimeout(el._pokeTimer);
+  el._pokeTimer = setTimeout(() => el.classList.remove('pressed'), ms);
+}
+
 function wire() {
   $('btn-race-402').onclick = () => startRace('regulation', 402);
   $('btn-race-804').onclick = () => startRace('regulation', 804);
@@ -640,21 +653,47 @@ function wire() {
     showScreen('career');
   };
 
-  $('pad-shift').addEventListener('pointerdown', (e) => {
+  const shiftPad = $('pad-shift');
+  const nitroPad = $('pad-nitro');
+  const fireShift = () => {
+    primeAudio();
+    if (app.race.phase === 'launch') { app.race.tapLaunch(); sfxPress(); }
+    else { const q = app.race.tapShift(); if (q) sfxShift(q); else sfxPress(); }
+    if (navigator.vibrate) navigator.vibrate(app.race.phase === 'launch' ? [12, 24, 16] : 18);
+  };
+  shiftPad.addEventListener('pointerdown', (e) => { e.preventDefault(); poke(shiftPad, 150); fireShift(); });
+  shiftPad.addEventListener('pointerup', () => shiftPad.classList.remove('pressed'));
+  shiftPad.addEventListener('pointercancel', () => shiftPad.classList.remove('pressed'));
+  shiftPad.addEventListener('pointerleave', () => shiftPad.classList.remove('pressed'));
+
+  nitroPad.addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    if (app.race.phase === 'launch') app.race.tapLaunch();
-    else app.race.tapShift();
+    primeAudio();
+    poke(nitroPad, 170);
+    const fired = app.race.tapNitro();
+    if (fired) { sfxNitro(); if (navigator.vibrate) navigator.vibrate([10, 18, 26]); }
   });
-  $('pad-nitro').addEventListener('pointerdown', (e) => { e.preventDefault(); app.race.tapNitro(); });
+  nitroPad.addEventListener('pointerup', () => nitroPad.classList.remove('pressed'));
+  window.addEventListener('pointerdown', primeAudio, { once: true });
 
   window.addEventListener('keydown', (e) => {
     if (!$('screen-race').classList.contains('is-active')) return;
     if (e.code === 'Space') {
       e.preventDefault();
-      if (app.race.phase === 'launch') app.race.tapLaunch();
-      else app.race.tapShift();
+      if (e.repeat) return;
+      if (app.race.phase === 'launch') { app.race.tapLaunch(); sfxPress(); } else { const q = app.race.tapShift(); if (q) sfxShift(q); }
+      const el = $('pad-shift');
+      el.classList.add('pressed');
+      setTimeout(() => el.classList.remove('pressed'), 150);
+      if (navigator.vibrate) navigator.vibrate(18);
     }
-    if (e.code === 'KeyN') app.race.tapNitro();
+    if (e.code === 'KeyN') {
+      const fired = app.race.tapNitro();
+      const el = $('pad-nitro');
+      el.classList.add('pressed');
+      setTimeout(() => el.classList.remove('pressed'), 170);
+      if (fired) { sfxNitro(); if (navigator.vibrate) navigator.vibrate([10, 18, 26]); }
+    }
   });
 }
 
@@ -662,6 +701,8 @@ function wire() {
 registerSW();
 loadArt();   // фотореалистичные рендеры: 10 webp ≈ 450 КБ, грузим на загрузочном экране
 initRace();
+mountSeg(raceEls.speedSeg, 3);
+mountSeg(raceEls.gearSeg, 2);
 wire();
 runLoading();
 

@@ -1,4 +1,5 @@
 // Экран заезда: ночная трасса, премиальный рендер на Canvas 2D + HUD в DOM.
+import { setSeg } from './seg.js';
 import { DragSim, DT, LAUNCH_ZONE } from '../sim/engine.js';
 import { artOf, raceSprite } from './carArt.js';
 
@@ -167,6 +168,9 @@ export class RaceView {
       seed: 77, minH: 0.1, maxH: 0.4, width: [34, 78], gap: [4, 20],
       face: '#05080e', faceTop: '#0a1018', window: 'rgba(255,210,140,', winAlpha: 0.75,
     });
+    // воздушная перспектива: дальний план мягче, чем ближний
+    this.cityFar = this.preblur(this.cityFar, 1.2);
+    this.cityNear = this.preblur(this.cityNear, 0.45);
   }
 
   makeCityLayer(width, horizon, o) {
@@ -256,22 +260,25 @@ export class RaceView {
   tapShift() {
     if (this.phase !== 'racing' || !this.player) return;
     const q = this.player.shift();
-    if (!q) return;
+    if (!q) return null;
     const label = { perfect: 'PERFECT', good: 'GOOD', early: 'РАНО', late: 'ПОЗДНО' }[q];
     this.flash(label, q === 'perfect' ? 'perfect' : q === 'good' ? 'launch' : 'bad');
     // переключение — рывок: кадр дёргается, из глушителя бьёт вспышка
     this.kick = q === 'perfect' ? 2.4 : 3.6;
     this.exhaust = q === 'perfect' ? 0.16 : 0.26;
+    return q;
     if (q === 'perfect') this.buzz(12);
   }
 
   tapNitro() {
-    if (this.phase !== 'racing' || !this.player) return;
+    if (this.phase !== 'racing' || !this.player) return false;
     if (this.player.fireNitro()) {
       this.flash('NITRO', 'launch');
       this.buzz(22);
       this.nitroBurst = 0.5;
+      return true;
     }
+    return false;
   }
 
   tapLaunch() {
@@ -352,14 +359,23 @@ export class RaceView {
   }
 
   // ---------- HUD ----------
+  /** Записать цифры в семисегментные табло (и в скрытый текст для доступности). */
+  setReadouts(speed, gear) {
+    this.els.speed.textContent = speed;
+    this.els.gear.textContent = gear;
+    setSeg(this.els.speedSeg, speed);
+    setSeg(this.els.gearSeg, gear);
+  }
+
   updateHudLaunch() {
     this.setNeedle(this.launchT);
     this.setZone(LAUNCH_ZONE.start, LAUNCH_ZONE.end);
     this.setShiftLights(this.launchT, LAUNCH_ZONE);
-    this.els.speed.textContent = '0';
-    this.els.gear.textContent = 'N';
+    this.setReadouts(0, '1');   // на старте драг-кар уже стоит на первой
     this.els.dist.style.width = '0%';
     if (this.els.distRival) this.els.distRival.style.left = '0%';
+    this.els.tach?.classList.remove('overrev');
+    this.els.shiftPad?.classList.remove('ready');
     if (this.els.time) this.els.time.textContent = '0.00';
     this.setNitro(1);
     this.els.nitroPad?.classList.remove('dead');
@@ -372,8 +388,9 @@ export class RaceView {
     this.setZone(z.start, z.end);
     this.setFill(p.rpmNorm);
     this.setShiftLights(p.rpmNorm, z);
-    this.els.speed.textContent = Math.round(p.speedKmh);
-    this.els.gear.textContent = p.gear + 1;
+    this.els.tach?.classList.toggle('overrev', p.rpmNorm >= z.end - 0.005);
+    this.els.shiftPad?.classList.toggle('ready', p.rpmNorm >= z.start && p.rpmNorm <= z.end);
+    this.setReadouts(Math.round(p.speedKmh), String(p.gear + 1));
     this.els.dist.style.width = `${Math.min(100, (p.x / this.distance) * 100)}%`;
     if (this.els.time) this.els.time.textContent = (p.finishTime ?? p.t).toFixed(2);
     const maxN = this.opts.playerSpec.mods.nitroSeconds ?? 2.2;
@@ -513,17 +530,23 @@ export class RaceView {
     ctx.fillStyle = g;
     ctx.fillRect(0, laneDiv, W, H - laneDiv);
 
-    // зернистая фактура асфальта — прокручивается вместе с дорогой
-    if (this.asphaltPat) {
+    // воздушная дымка на дальней полосе: она «уходит» вглубь кадра
+    const haze = ctx.createLinearGradient(0, roadTop, 0, laneDiv + roadDepth * 0.1);
+    haze.addColorStop(0, 'rgba(58, 84, 116, .20)');
+    haze.addColorStop(1, 'rgba(58, 84, 116, 0)');
+    ctx.fillStyle = haze;
+    ctx.fillRect(0, roadTop, W, (laneDiv - roadTop) + roadDepth * 0.1);
+
+    // зернистая фактура асфальта — одна готовая полоса, сдвигается по X
+    if (this.asphalt) {
+      const strip = this.asphaltStrip(W, roadBottom - roadTop);
+      const off = ((camX * pxmRoad) % 512 + 512) % 512;
       ctx.save();
       ctx.beginPath();
       ctx.rect(0, roadTop, W, roadBottom - roadTop);
       ctx.clip();
-      const off = -(((camX * pxmRoad) % this.asphalt.width) + this.asphalt.width) % this.asphalt.width;
       ctx.globalAlpha = 0.6;
-      ctx.translate(off, 0);
-      ctx.fillStyle = this.asphaltPat;
-      ctx.fillRect(0, roadTop, W - off + this.asphalt.width, roadBottom - roadTop);
+      ctx.drawImage(strip, -off, roadTop);
       ctx.restore();
     }
 
@@ -877,19 +900,45 @@ export class RaceView {
       ctx.fillRect(0, 0, W, H);
     }
 
-    // ---- пост-обработка ----
-    const vg = ctx.createRadialGradient(W / 2, H * 0.55, H * 0.3, W / 2, H * 0.55, H * 1.05);
-    vg.addColorStop(0, 'rgba(0,0,0,0)');
-    vg.addColorStop(1, 'rgba(0,0,0,.66)');
-    ctx.fillStyle = vg;
-    ctx.fillRect(0, 0, W, H);
+    // виньетка и зерно плёнки — статичные CSS-слои поверх канваса (дешевле по кадрам)
+  }
 
-    if (this.noise) {
-      ctx.globalAlpha = 0.045;
-      ctx.fillStyle = ctx.createPattern(this.noise, 'repeat');
-      ctx.fillRect(0, 0, W, H);
-      ctx.globalAlpha = 1;
+  /** Полоса асфальта с фактурой: собирается один раз под текущий размер кадра. */
+  asphaltStrip(w, h) {
+    const key = `${Math.round(w)}x${Math.round(h)}`;
+    if (this._stripKey === key) return this._strip;
+    const c = document.createElement('canvas');
+    c.width = Math.round(w) + 512;
+    c.height = Math.max(1, Math.round(h));
+    const cx = c.getContext('2d');
+    const pat = cx.createPattern(this.asphalt, 'repeat');
+    if (pat) {
+      cx.fillStyle = pat;
+      cx.fillRect(0, 0, c.width, c.height);
     }
+    this._strip = c;
+    this._stripKey = key;
+    return c;
+  }
+
+  /** Размыть слой один раз при сборке (с переносом по X, чтобы не было шва на стыке тайлов). */
+  preblur(src, px) {
+    if (!src) return src;
+    const w = src.width;
+    const h = src.height;
+    const big = document.createElement('canvas');
+    big.width = w * 3;
+    big.height = h;
+    const bc = big.getContext('2d');
+    for (const o of [-w, 0, w]) bc.drawImage(src, o, 0);
+    const out = document.createElement('canvas');
+    out.width = w;
+    out.height = h;
+    const oc = out.getContext('2d');
+    if (!('filter' in oc)) return src;
+    oc.filter = `blur(${px}px)`;
+    oc.drawImage(big, -w, 0);
+    return out;
   }
 
   /** Горизонтальная лента фона (тайлится по X), прижатая низом к bottomY. */
