@@ -4,8 +4,9 @@ import { artOf, raceSprite } from './carArt.js';
 
 // Геометрия сцены задаётся в долях высоты кадра и метрах мира (вид строго сбоку).
 const DASH_M = 9;      // шаг разметки между полосами, м
-const LAMP_M = 44;     // шаг фонарей вдоль трассы, м
-const RAIL_M = 6;      // шаг стоек ограждения, м
+const LAMP_M = 26;     // шаг фонарей вдоль трассы, м
+const RAIL_M = 3;      // шаг стоек ограждения, м
+const REFL_M = 4.5;    // шаг светоотражающих столбиков, м
 
 export class RaceView {
   constructor(els) {
@@ -163,6 +164,8 @@ export class RaceView {
     this.playerResult = null;
     this.last = performance.now();
     this.acc = 0;
+    this.pan = null;         // мягкий сдвиг кадра за соперником
+    this.prevV = 0;          // для наклона кузова при разгоне
     this.setGap(null);
     this.updateHudLaunch();
     this.els.raceScreen?.classList.add('is-active');
@@ -348,6 +351,7 @@ export class RaceView {
     const p = this.player;
     const camX = p ? p.x : 0;
     const speed = p ? p.v : 0;
+    const speedKmh = p ? p.speedKmh : 0;
     const t = performance.now() / 1000;
 
     // ---- геометрия полос (всё в долях высоты кадра) ----
@@ -368,19 +372,26 @@ export class RaceView {
     const aspect = this.sideAspect(this.opts?.playerSpec);
     const carH = Math.min((isLand ? W * 0.34 : W * 0.5) / aspect, roadDepth * 0.62);
 
-    // ---- камера: держим соперника в кадре, но не уводим свою машину за край ----
-    let playerX = W * (W > H ? 0.30 : 0.40);
+    // ---- камера ----
+    // Дорога прокручивается в своём масштабе (иначе на скорости разметка ползёт),
+    // а разрыв между машинами — в «игровом»: так отрыв читается, но мир летит.
+    const pxmRoad = pxm * 4.2;
     const oppX = this.opponent ? this.opponent.x : camX;
-    const gapPx = (oppX - camX) * pxm;
-    const rightLimit = W * 0.86;
-    if (playerX + gapPx > rightLimit) playerX -= Math.min(playerX + gapPx - rightLimit, W * 0.36);
-    playerX = Math.max(W * 0.06, playerX);
-    const toX = (worldX) => playerX + (worldX - camX) * pxm;
+    const gapM = oppX - camX;
+    // мягкий сдвиг кадра за соперником, но не больше 10% ширины — своя машина не уползает
+    const panTarget = Math.max(-W * 0.10, Math.min(W * 0.10, gapM * pxm * 0.22));
+    if (this.pan == null) this.pan = panTarget;
+    this.pan += (panTarget - this.pan) * 0.09;
+    const baseX = W * (isLand ? 0.33 : 0.34);
+    const playerX = baseX - this.pan;
+    const toX = (worldX) => playerX + (worldX - camX) * pxm;        // машины
+    const toRoadX = (worldX) => playerX + (worldX - camX) * pxmRoad; // дорога и декор
+    this.pxmRoad = pxmRoad;
 
     // ---- небо и город ----
     if (this.sky) ctx.drawImage(this.sky, 0, 0, W, horizon + 2);
-    this.drawStrip(this.cityFar, camX * pxm * 0.22, horizon + 1);
-    this.drawStrip(this.cityNear, camX * pxm * 0.55, horizon + 1);
+    this.drawStrip(this.cityFar, camX * pxmRoad * 0.16, horizon + 1);
+    this.drawStrip(this.cityNear, camX * pxmRoad * 0.42, horizon + 1);
 
     // тёплое свечение над горизонтом
     const glow = ctx.createLinearGradient(0, horizon - H * 0.2, 0, horizon + H * 0.06);
@@ -389,6 +400,12 @@ export class RaceView {
     glow.addColorStop(1, 'rgba(120,60,30,.03)');
     ctx.fillStyle = glow;
     ctx.fillRect(0, horizon - H * 0.2, W, H * 0.26);
+
+    // тряска камеры на скорости — всё, что ниже горизонта, дрожит сильнее
+    const vib = Math.min(1, speedKmh / 110);
+    const shakeY = Math.sin(t * 47) * vib * (isLand ? 1.7 : 2.4);
+    ctx.save();
+    ctx.translate(0, shakeY);
 
     // ---- обочина за дорогой ----
     const verge = ctx.createLinearGradient(0, horizon, 0, roadTop);
@@ -415,21 +432,21 @@ export class RaceView {
     ctx.fillRect(0, roadTop, W, Math.max(1, H * 0.004));
 
     // разметка между полосами
-    const firstDash = Math.floor((camX - playerX / pxm) / DASH_M) - 1;
-    const lastDash = camX + (W - playerX) / pxm + DASH_M;
+    const firstDash = Math.floor((camX - playerX / pxmRoad) / DASH_M) - 1;
+    const lastDash = camX + (W - playerX) / pxmRoad + DASH_M * 2;
     const dashW = Math.max(2, H * 0.007);
     ctx.fillStyle = 'rgba(236,244,255,.52)';
     for (let w = firstDash * DASH_M; w < lastDash; w += DASH_M) {
-      const x1 = toX(w);
-      const x2 = toX(w + DASH_M * 0.58);
+      const x1 = toRoadX(w);
+      const x2 = toRoadX(w + DASH_M * 0.58);
       if (x2 < -20 || x1 > W + 20) continue;
       ctx.fillRect(x1, laneDiv - dashW / 2, Math.max(2, x2 - x1), dashW);
     }
 
     // фактура асфальта: светлые и тёмные полосы, уезжающие назад — дают ощущение скорости
     for (let w = firstDash * DASH_M; w < lastDash; w += DASH_M) {
-      const x1 = toX(w);
-      const x2 = toX(w + DASH_M * 0.62);
+      const x1 = toRoadX(w);
+      const x2 = toRoadX(w + DASH_M * 0.62);
       if (x2 < -20 || x1 > W + 20) continue;
       ctx.fillStyle = Math.round(w / DASH_M) % 2 ? 'rgba(255,255,255,.018)' : 'rgba(0,0,0,.05)';
       ctx.fillRect(x1, roadTop, Math.max(2, x2 - x1), laneDiv - roadTop);
@@ -444,10 +461,10 @@ export class RaceView {
     }
 
     // отражения фонарей на мокром асфальте
-    const firstLampRef = Math.floor((camX - playerX / pxm) / LAMP_M) - 1;
-    const lastLampRef = camX + (W - playerX) / pxm + LAMP_M;
+    const firstLampRef = Math.floor((camX - playerX / pxmRoad) / LAMP_M) - 1;
+    const lastLampRef = camX + (W - playerX) / pxmRoad + LAMP_M;
     for (let w = firstLampRef * LAMP_M; w < lastLampRef; w += LAMP_M) {
-      const x = toX(w);
+      const x = toRoadX(w);
       if (x < -160 || x > W + 160) continue;
       const rg = ctx.createLinearGradient(0, roadTop, 0, H);
       rg.addColorStop(0, 'rgba(255,206,140,.07)');
@@ -468,6 +485,20 @@ export class RaceView {
     ctx.fillRect(0, laneDiv + (roadBottom - laneDiv) * 0.42, W, Math.max(2, H * 0.012));
     ctx.fillRect(0, roadTop + (laneDiv - roadTop) * 0.55, W, Math.max(1.5, H * 0.008));
 
+    // светоотражающие столбики у ближней кромки — «тик-так» скорости
+    const firstRefl = Math.floor((camX - playerX / pxmRoad) / REFL_M) - 1;
+    const lastRefl = camX + (W - playerX) / pxmRoad + REFL_M;
+    for (let w = firstRefl * REFL_M; w < lastRefl; w += REFL_M) {
+      const x = toRoadX(w);
+      if (x < -20 || x > W + 20) continue;
+      const hh = H * 0.016 * k;
+      const gg = ctx.createLinearGradient(x, roadBottom - hh, x, roadBottom);
+      gg.addColorStop(0, 'rgba(255,244,214,.9)');
+      gg.addColorStop(1, 'rgba(255,186,90,.35)');
+      ctx.fillStyle = gg;
+      ctx.fillRect(x, roadBottom - hh - H * 0.012 * k, Math.max(1.5, W * 0.0016), hh);
+    }
+
     // ---- ограждение и фонари вдоль дальней обочины ----
     const railTop = roadTop - H * 0.055 * k;
     ctx.strokeStyle = 'rgba(150,164,184,.22)';
@@ -477,19 +508,19 @@ export class RaceView {
     ctx.lineTo(W, railTop);
     ctx.stroke();
 
-    const firstPost = Math.floor((camX - playerX / pxm) / RAIL_M) - 1;
-    const lastPost = camX + (W - playerX) / pxm + RAIL_M;
+    const firstPost = Math.floor((camX - playerX / pxmRoad) / RAIL_M) - 1;
+    const lastPost = camX + (W - playerX) / pxmRoad + RAIL_M;
     ctx.fillStyle = 'rgba(120,134,152,.30)';
     for (let w = firstPost * RAIL_M; w < lastPost; w += RAIL_M) {
-      const x = toX(w);
+      const x = toRoadX(w);
       if (x < -10 || x > W + 10) continue;
       ctx.fillRect(x, railTop - H * 0.012 * k, Math.max(1, W * 0.0015), H * 0.018 * k);
     }
 
-    const firstLamp = Math.floor((camX - playerX / pxm) / LAMP_M) - 1;
-    const lastLamp = camX + (W - playerX) / pxm + LAMP_M;
+    const firstLamp = Math.floor((camX - playerX / pxmRoad) / LAMP_M) - 1;
+    const lastLamp = camX + (W - playerX) / pxmRoad + LAMP_M;
     for (let w = firstLamp * LAMP_M; w < lastLamp; w += LAMP_M) {
-      const x = toX(w);
+      const x = toRoadX(w);
       if (x < -140 || x > W + 140) continue;
       const poleH = H * 0.34 * k;
       const headY = railTop - poleH * 0.72;
@@ -524,15 +555,20 @@ export class RaceView {
     }
 
     // ---- стартовая арка/финишная линия в мире ----
-    this.drawStartGate(ctx, toX(0), roadTop, laneDiv, H * k);
-    this.drawFinish(ctx, toX(this.distance), roadTop, H * k, roadBottom);
+    this.drawStartGate(ctx, toRoadX(0), roadTop, laneDiv, H * k);
+    this.drawFinish(ctx, toRoadX(this.distance), roadTop, H * k, roadBottom);
 
     // ---- соперник в дальней полосе ----
     const shake = speed > 20 ? Math.sin(t * 26) * Math.min(2, speed / 70) : 0;
     if (this.opponent) {
       const rx = toX(this.opponent.x);
       if (rx > -W * 0.25 && rx < W * 1.25) {
-        this.drawCar(ctx, rx, farBase, carH * 0.74, this.opts.opponentSpec, true);
+        const rivalBob = Math.sin(t * 41 + 1.7) * carH * 0.004 * vib;
+        this.drawCar(ctx, rx, farBase, carH * 0.74, this.opts.opponentSpec, true, {
+          spin: this.opponent.x * 2.2,
+          spinAlpha: Math.min(0.26, (this.opponent.speedKmh ?? 0) / 320),
+          bob: rivalBob,
+        });
       }
     }
 
@@ -555,8 +591,17 @@ export class RaceView {
       }
     }
 
-    // ---- своя машина ----
-    this.drawCar(ctx, playerX, nearBase + shake, carH, this.opts?.playerSpec, false);
+    // ---- своя машина: наклон кузова при разгоне, вибрация, вращение колёс ----
+    const accel = p ? Math.max(-9, Math.min(13, (p.v - this.prevV) / 0.016)) : 0;
+    this.prevV = p ? p.v : 0;
+    const pitch = Math.max(-0.018, Math.min(0.022, accel * 0.0024));
+    const bobY = Math.sin(t * 43) * carH * 0.005 * vib;
+    this.drawCar(ctx, playerX, nearBase + bobY, carH, this.opts?.playerSpec, false, {
+      pitch: -pitch,
+      spin: camX * 2.2,
+      spinAlpha: Math.min(0.30, speedKmh / 280),
+      bob: 0,
+    });
 
     // ---- вспышка нитро из выхлопа (сзади = слева) ----
     if (this.nitroBurst > 0 && p) {
@@ -577,21 +622,57 @@ export class RaceView {
       ctx.fill();
     }
 
+    // ---- пыль и мелкий мусор из-под задних колёс ----
+    if (p && speedKmh > 35 && !this.phase.includes('launch')) {
+      const a = Math.min(0.3, (speedKmh - 35) / 220);
+      for (let i = 0; i < 6; i++) {
+        const seed = (Math.floor(camX * 6) + i * 13) % 100 / 100;
+        const dx = rearWheelX - carW * (0.04 + seed * 0.5);
+        const dy = nearBase - carH * (0.02 + seed * 0.09);
+        const rr = carH * (0.05 + seed * 0.07);
+        const dg = ctx.createRadialGradient(dx, dy, 0, dx, dy, rr);
+        dg.addColorStop(0, `rgba(170,178,192,${a})`);
+        dg.addColorStop(1, 'rgba(170,178,192,0)');
+        ctx.fillStyle = dg;
+        ctx.beginPath();
+        ctx.arc(dx, dy, rr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // ---- смазанные полосы у кромок асфальта: усиливают ощущение хода ----
+    if (speedKmh > 25) {
+      const ba = Math.min(0.22, (speedKmh - 25) / 400);
+      for (const yy of [roadTop + 2, laneDiv - 1, roadBottom - 3]) {
+        const bg = ctx.createLinearGradient(0, yy - 3, 0, yy + 3);
+        bg.addColorStop(0, 'rgba(190,210,235,0)');
+        bg.addColorStop(0.5, `rgba(196,214,238,${ba})`);
+        bg.addColorStop(1, 'rgba(190,210,235,0)');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, yy - 3, W, 6);
+      }
+    }
+
     // ---- скоростные штрихи ----
     if (speed > 12) {
-      const a = Math.min(0.42, speed / 150);
-      ctx.strokeStyle = `rgba(176,214,255,${a})`;
-      ctx.lineWidth = 1.2;
-      for (let i = 0; i < 20; i++) {
-        const yy = roadTop + ((i * 47 + (camX * 26) % 47) % Math.max(1, roadBottom - roadTop));
-        const len = 40 + speed * 2.2;
-        const sx = ((i * 137 + (camX * 60) % W) % (W + len)) - len;
+      const a = Math.min(0.46, speedKmh / 260);
+      ctx.strokeStyle = `rgba(190,222,255,${a})`;
+      for (let i = 0; i < 26; i++) {
+        const lane = i % 3;
+        const yBase = lane === 0 ? roadTop + (laneDiv - roadTop) * (0.3 + (i % 4) * 0.15)
+          : lane === 1 ? laneDiv + (roadBottom - laneDiv) * (0.25 + (i % 5) * 0.14)
+            : roadTop + (laneDiv - roadTop) * (0.6 + (i % 3) * 0.12);
+        const len = (26 + speedKmh * 2.6) * (0.6 + (i % 3) * 0.4);
+        const sx = (((i * 191 + camX * pxmRoad) % (W + len + 120)) - len - 60);
+        ctx.lineWidth = 1 + (i % 3) * 0.6;
         ctx.beginPath();
-        ctx.moveTo(sx, yy);
-        ctx.lineTo(sx + len, yy);
+        ctx.moveTo(sx, yBase);
+        ctx.lineTo(sx + len, yBase);
         ctx.stroke();
       }
     }
+
+    ctx.restore();
 
     // ---- пост-обработка ----
     const vg = ctx.createRadialGradient(W / 2, H * 0.55, H * 0.3, W / 2, H * 0.55, H * 1.05);
@@ -722,7 +803,7 @@ export class RaceView {
    * Машина в кадре: фотореалистичный спрайт в профиль, колёсами на baseY.
    * Если спрайт не загрузился — простой силуэт в профиль (офлайн без кеша).
    */
-  drawCar(ctx, cx, baseY, h, spec, isFar) {
+  drawCar(ctx, cx, baseY, h, spec, isFar, fx = {}) {
     const cls = artOf(spec);
     const sprite = raceSprite(cls);
     const w = h * (sprite ? sprite.width / sprite.height : 2.7);
@@ -739,6 +820,16 @@ export class RaceView {
     ctx.ellipse(cx, baseY - h * 0.01, w * 0.52, Math.max(4, h * 0.075), 0, 0, Math.PI * 2);
     ctx.fill();
 
+    // кузов живой: наклон вокруг задней точки контакта + вибрация
+    ctx.save();
+    if (fx.pitch) {
+      const pivot = cx - w * 0.3;
+      ctx.translate(pivot, baseY);
+      ctx.rotate(fx.pitch);
+      ctx.translate(-pivot, -baseY);
+    }
+    if (fx.bob) ctx.translate(0, fx.bob);
+
     if (sprite) {
       ctx.globalAlpha = isFar ? 0.94 : 1;
       ctx.drawImage(sprite, x, y, w, h);
@@ -746,6 +837,8 @@ export class RaceView {
     } else {
       this.drawSideSilhouette(ctx, x, y, w, h, spec?.color ?? '#8b2a2a', isFar);
     }
+    if (fx.spinAlpha > 0.02) this.drawWheelSpin(ctx, x, baseY, w, h, fx.spin, fx.spinAlpha);
+    ctx.restore();
 
     // отсвет стоп-сигналов на асфальте под своей машиной
     if (!isFar) {
@@ -761,6 +854,36 @@ export class RaceView {
       ctx.beginPath();
       ctx.arc(0, 0, w * 0.16, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  /**
+   * Иллюзия вращения колёс: внутри колеса спрайта проезжают светлые дуги-спицы.
+   * Режим lighter + прозрачность от скорости — колесо blur-ится, но не превращается в заливку.
+   */
+  drawWheelSpin(ctx, x, baseY, w, h, spin, alpha) {
+    const r = h * 0.168;
+    for (const fx of [0.195, 0.785]) {
+      const wx = x + w * fx;
+      const wy = baseY - r * 0.98;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(wx, wy, r, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = Math.min(0.5, alpha * 1.8);
+      ctx.strokeStyle = 'rgba(186,202,224,.55)';
+      ctx.lineWidth = Math.max(1, r * 0.12);
+      for (let i = 0; i < 3; i++) {
+        const a0 = spin + (i * Math.PI * 2) / 3;
+        ctx.beginPath();
+        ctx.arc(wx, wy, r * 0.62, a0, a0 + 1.15);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(wx, wy, r * 0.33, a0 + 0.55, a0 + 1.7);
+        ctx.stroke();
+      }
       ctx.restore();
     }
   }
