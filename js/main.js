@@ -477,6 +477,18 @@ function renderGarage() {
   $('parts-total').textContent = `полный пакет $${fmtMoney(fullUpgradeCost(base, app.career))}`;
   renderGarageStrip();
   renderTrackRow();
+  renderRecords();
+}
+
+/** Рекорды на кнопках заезда — видно, к чему стремиться. */
+function renderRecords() {
+  const tr = app.save.track ?? 'night';
+  for (const [btn, dist] of [[$('btn-race-402'), 402], [$('btn-race-804'), 804]]) {
+    if (!btn) continue;
+    const small = btn.querySelector('small');
+    const rec = app.save.records?.[`${tr}-${dist}`];
+    small.textContent = `${dist === 402 ? '1/4 мили' : '1/2 мили'}${rec ? ` · рекорд ${rec.toFixed(2)}` : ''}`;
+  }
 }
 
 /** Выбор трассы: своя палитра сцены у каждой. */
@@ -758,6 +770,12 @@ function onRaceFinish(r) {
   app.save.races += 1;
   if (r.won) app.save.wins += 1;
 
+  // личный рекорд на трассе и дистанции
+  const recKey = `${app.lastRace.track ?? 'night'}-${app.lastRace.distance}`;
+  const prev = app.save.records[recKey];
+  const isRecord = !prev || r.playerTime < prev;
+  if (isRecord) app.save.records[recKey] = +r.playerTime.toFixed(3);
+
   // продвижение по сюжету — только вперёд и только за победу
   let advanced = false;
   if (story && r.won && app.lastRace.chapter === app.save.story.chapter) {
@@ -776,7 +794,9 @@ function onRaceFinish(r) {
   $('result-times').innerHTML = `
     <div class="box"><div class="k">Твоё время</div><div class="v">${r.playerTime.toFixed(2)}<small>с</small></div></div>
     <div class="box"><div class="k">Соперник</div><div class="v">${r.opponentTime.toFixed(2)}<small>с</small></div></div>`;
+  $('result-diff').textContent += isRecord ? ' · НОВЫЙ РЕКОРД' : '';
   $('result-stats').innerHTML = `
+    <div>Трасса: <b>${app.lastRace.trackName ?? 'Ночной город'}</b>${prev ? ` · рекорд <b>${prev.toFixed(2)} с</b>` : ''}</div>
     <div>Perfect shift: <b>${r.perfectShifts}</b> · промахи: <b>${r.badShifts}</b></div>
     <div>Скорость на финише: <b>${Math.round(r.playerSpeedAtFinish)} км/ч</b></div>
     <div>Соперник: <b>${app.lastRace.opponentName}</b></div>

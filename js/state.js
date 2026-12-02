@@ -35,6 +35,7 @@ export function newSave(careerId) {
     activeCarId: car.id,
     story: { chapter: 0 },   // индекс следующей главы сюжета
     track: 'night',          // выбранная трасса для свободных заездов
+    records: {},             // 'track-distance' → лучшее время игрока
     createdAt: Date.now(),
   };
 }
@@ -47,6 +48,7 @@ export function readSave() {
     if (!s || s.version !== 1) return null;
     if (!s.story) s.story = { chapter: 0 };   // сохранения до сюжета
     if (!s.track) s.track = 'night';
+    if (!s.records) s.records = {};
     return s;
   } catch { return null; }
 }
