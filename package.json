@@ -1,0 +1,11 @@
+{
+  "name": "dragproto",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Прототип drag-рейсинг игры в духе CSR Racing",
+  "scripts": {
+    "start": "python3 -m http.server 5173 --bind 0.0.0.0",
+    "test": "node tools/balance.js"
+  }
+}
