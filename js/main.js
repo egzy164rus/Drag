@@ -1,7 +1,7 @@
 // Точка входа: экраны, экономика, связка UI ↔ симуляция.
 import { mountSeg } from './ui/seg.js';
 import { sfxShift, sfxNitro, sfxPress, sfxPop, primeAudio } from './ui/audio.js';
-import { CARS, carById, carsByTier } from './data/cars.js';
+import { CARS, carById, carsByTier, TIER_NAMES } from './data/cars.js';
 import { CAREERS, careerById } from './data/careers.js';
 import { STORY, chapterAt, storyLength } from './data/story.js';
 import { TRACKS, trackById } from './data/tracks.js';
@@ -853,13 +853,22 @@ function renderDealer(tier) {
   if (tier !== undefined) dealer.tier = tier;
   if (!tiers.includes(dealer.tier)) dealer.tier = tiers[0];
 
-  // табы тиров
+  // табы тиров: все пять на виду, закрытые — с замком и подсказкой
   $('dlr-tabs').innerHTML = `
     <span class="dlr-tabs-label">Тир</span>
-    ${tiers.map((t) => `<button class="dlr-tab${t === dealer.tier ? ' is-on' : ''}" data-tier="${t}">Т${t}</button>`).join('')}
-    <span class="dlr-tabs-hint">Машины открываются с ростом гаража</span>`;
+    ${[1, 2, 3, 4, 5].map((t) => {
+      const open = tiers.includes(t);
+      const count = CARS.filter((c) => c.tier === t && !c.locked).length;
+      return `<button class="dlr-tab${t === dealer.tier ? ' is-on' : ''}${open ? '' : ' is-locked'}" data-tier="${t}">
+        Т${t}<i>${open ? count : '·'}</i></button>`;
+    }).join('')}
+    <span class="dlr-tabs-hint" id="dlr-tabs-hint">${TIER_NAMES[dealer.tier]} · машины верхних тиров открываются с ростом гаража</span>`;
   $('dlr-tabs').querySelectorAll('.dlr-tab').forEach((b) => {
-    b.onclick = () => { dealer.tier = Number(b.dataset.tier); dealer.index = 0; renderDealer(); };
+    b.onclick = () => {
+      const t = Number(b.dataset.tier);
+      if (!tiers.includes(t)) { toast('Этот тир ещё закрыт — купи машину уровнем выше'); return; }
+      dealer.tier = t; dealer.index = 0; renderDealer();
+    };
   });
 
   const pool = dealerPool(dealer.tier);

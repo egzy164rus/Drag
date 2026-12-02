@@ -1407,3 +1407,15 @@ input, textarea, [contenteditable] {
 .hud-rival i { width: 5px; height: 5px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 8px var(--amber); flex: none; }
 .hud-rival span { overflow: hidden; text-overflow: ellipsis; }
 @media (orientation: portrait) { .hud-rival { top: calc(env(safe-area-inset-top) + 8px); font-size: 8.5px; } }
+
+/* табы тиров в магазине */
+.dlr-tab i { font-style: normal; font-size: 8px; color: var(--txt-mute); margin-left: 3px; }
+.dlr-tab.is-locked { opacity: .42; }
+.dlr-tab.is-locked i { color: #4a5668; }
+.dlr-tab.is-on i { color: rgba(21, 10, 3, .62); }
+
+/* боксы сводки в меню: пять штук в ряд — плотнее */
+.menu-stats .mstat { padding: 6px 8px; }
+.menu-stats .mstat-k { font-size: 7.5px; letter-spacing: 1px; }
+.menu-stats .mstat-v { font-size: 12.5px; }
+.menu-stats .mstat:first-child .mstat-v { font-size: 12px; }
