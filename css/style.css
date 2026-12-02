@@ -1260,3 +1260,22 @@ input, textarea, [contenteditable] {
 
 /* топбар: длинное имя карьеры не ломает строку */
 .topbar-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 42vw; }
+
+/* ---------- индекс машины (PP) и шансы в сюжете ---------- */
+.pill--pp {
+  color: #ffe6a3; border-color: rgba(242, 193, 78, .45);
+  background: linear-gradient(180deg, rgba(242, 193, 78, .18), rgba(242, 193, 78, .06));
+  font-family: var(--font-num); letter-spacing: .6px;
+}
+.mstat-v--pp { color: var(--gold); }
+.story-odds { font-family: var(--font-num); }
+.story-odds--fast { color: #8ce0a8; }
+.story-odds--slow { color: #ff9a8c; }
+
+.result-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 4px; }
+.result-actions .btn-lg { padding: 13px 24px; font-size: 12.5px; }
+
+@media (orientation: landscape) and (max-height: 470px) {
+  .menu-stats { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .result-actions .btn-lg { padding: 11px 18px; font-size: 11.5px; }
+}

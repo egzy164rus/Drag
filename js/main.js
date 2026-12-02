@@ -191,6 +191,7 @@ function renderMenu() {
   const q = simulateRace(spec, { distance: 402, launchQuality: 1 });
   $('menu-stats').innerHTML = `
     <div class="mstat"><span class="mstat-k">Машина</span><b class="mstat-v">${spec.name}</b></div>
+    <div class="mstat"><span class="mstat-k">Индекс</span><b class="mstat-v mstat-v--pp">${Math.round(10000 / q.time)}</b></div>
     <div class="mstat"><span class="mstat-k">Мощность</span><b class="mstat-v">${Math.round(spec.powerHp)}<small>л.с.</small></b></div>
     <div class="mstat"><span class="mstat-k">1/4 мили</span><b class="mstat-v">${q.time.toFixed(2)}<small>с</small></b></div>
     <div class="mstat"><span class="mstat-k">Привод</span><b class="mstat-v mstat-v--txt">${spec.drive}</b></div>`;
@@ -271,6 +272,11 @@ function renderStory() {
     const ch = chapterAt(app.career.id, i);
     const state = i < cur ? 'done' : i === cur ? 'current' : 'locked';
     const rival = carById(ch.rivalCar);
+    // прикидка: твоё время против времени соперника этой главы (сток × множитель мощности)
+    const mySpec = specFor(activeOwned(), app.career);
+    const mine = simulateRace(mySpec, { distance: ch.distance, launchQuality: 1 }).time;
+    const theirs = storyOpponent(ch, i, mySpec).time;
+    const odds = mine < theirs ? 'fast' : 'slow';
     const el = document.createElement('button');
     el.className = `story-card is-${state}`;
     el.innerHTML = `
@@ -281,7 +287,7 @@ function renderStory() {
         <div class="story-ch-meta">
           <span>${ch.distance === 402 ? '1/4 мили' : '1/2 мили'}</span>
           <span>приз $${ch.reward.toLocaleString('ru-RU')}</span>
-          <span>тир ${rival.tier}</span>
+          <span class="story-odds story-odds--${odds}">ты ${mine.toFixed(2)} · он ${theirs.toFixed(2)}</span>
         </div>
       </div>
       <div class="story-thumb" data-cls="${artOf(rival)}"></div>
@@ -311,12 +317,41 @@ function playChapter(index) {
   });
 }
 
+/**
+ * Соперник главы подстраивается под твою машину: без этого сюжет упирается в стену
+ * (на стоковой «классике» невозможно проехать против M3). Глава 1 — соперник на 12%
+ * медленнее твоего идеального времени, к финалу — на 2% быстрее.
+ * Мощность подбирается бинарным поиском по симуляции, так что время честное.
+ */
+function storyOpponent(ch, index, playerSpec) {
+  const rival = carById(ch.rivalCar);
+  const base = stockSpec(rival);
+  const myIdeal = simulateRace(playerSpec, { distance: ch.distance, launchQuality: 1 }).time;
+  const target = myIdeal * (1.12 - 0.02 * index);
+
+  const timeAt = (mul) => simulateRace(
+    { ...base, powerHp: Math.round(base.powerHp * mul) },
+    { distance: ch.distance, launchQuality: 1 },
+  ).time;
+
+  let lo = 0.4;   // совсем «уставшая» машина
+  let hi = 2.6;   // машина «с коробки и с прошивкой»
+  for (let i = 0; i < 12; i += 1) {
+    const mid = (lo + hi) / 2;
+    if (timeAt(mid) > target) lo = mid; else hi = mid;
+  }
+  const mul = (lo + hi) / 2;
+  const spec = { ...base, powerHp: Math.round(base.powerHp * mul) };
+
+  return { spec, rival, time: timeAt(mul), mul };
+}
+
 function startStoryRace(index) {
   const ch = chapterAt(app.career.id, index);
   if (!ch) return;
   const rival = carById(ch.rivalCar);
-  const base = stockSpec(rival);
-  const oppSpec = { ...base, powerHp: Math.round(base.powerHp * ch.rivalMul) };
+  const opp = storyOpponent(ch, index, specFor(activeOwned(), app.career));
+  const oppSpec = opp.spec;
   app.lastRace = {
     mode: 'story', distance: ch.distance, story: true, chapter: index,
     opponentName: `${ch.rival} · ${rival.name}`,
@@ -422,6 +457,7 @@ function renderGarage() {
   renderCarHero(spec);
   $('car-name').textContent = spec.name;
   $('car-chips').innerHTML = `
+    <span class="pill pill--pp">PP ${carRating(spec)}</span>
     <span class="pill pill--amber">Тир ${spec.tier}</span>
     <span class="pill pill--teal">${driveLabel(spec.drive)}</span>
     <span class="pill">${spec.archetype.length > 34 ? spec.archetype.slice(0, 32) + '…' : spec.archetype}</span>`;
@@ -593,6 +629,11 @@ function renderPredict(spec, { q, h }) {
     <div class="box"><div class="k">1/2 мили</div><div class="v">${h.time.toFixed(2)}<small>с</small></div></div>
     <div class="box"><div class="k">Максималка</div><div class="v">${Math.round(h.topSpeedKmh)}<small>км/ч</small></div></div>
     <div class="box"><div class="k">Привод</div><div class="v" style="font-size:12px">${spec.drive}</div></div>`;
+}
+
+/** Индекс машины в духе CSR PP: обратная величина времени на 1/4 мили, ~550 (сток-классика) … 1160 (гиперкар). */
+function carRating(spec) {
+  return Math.round(10000 / simulateRace(spec, { distance: 402, launchQuality: 1 }).time);
 }
 
 function setMoney(el, value) {
@@ -932,6 +973,12 @@ function wire() {
     showScreen('dealer');
   };
   $('btn-dealer-back').onclick = () => { renderGarage(); showScreen('garage'); };
+  $('btn-result-again').onclick = () => {
+    const st = app.lastRace;
+    app.race.stop();
+    if (st.story) startStoryRace(st.chapter);
+    else startRace('regulation', st.distance ?? 402);
+  };
   $('btn-result-ok').onclick = () => {
     app.race.stop();
     const wasStory = !!app.lastRace.story;
