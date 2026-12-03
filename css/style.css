@@ -393,6 +393,19 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 400; margin: 0; lett
 .part--pulse { animation: buyPulse .5s ease; }
 @keyframes buyPulse { 0% { box-shadow: 0 0 0 0 rgba(255, 138, 43, .5); } 100% { box-shadow: 0 0 0 14px rgba(255, 138, 43, 0); } }
 
+/* плотная сетка апгрейдов: все 7 деталей на виду в ландшафте, без прокрутки */
+@media (orientation: landscape) {
+  .shop-body .parts { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; align-content: start; overflow-y: auto; flex: 1 1 auto; min-height: 0; }
+  .shop-body .part { padding: 2px 8px; gap: 6px; }
+  .shop-body .part-name { font-size: 11px; line-height: 1.15; }
+  .shop-body .part-desc { display: none; }   /* эффект детали и так виден в блоке статов */
+  .shop-body .panel-head { margin: -2px 0 2px; }
+  .shop-body .panel-hint { font-size: 9.5px; }
+  .shop-body .part-stages { margin-top: 1px; gap: 2px; }
+  .shop-body .pip { width: 8px; height: 2px; }
+  .shop-body .part-buy { padding: 3px 7px; font-size: 9.5px; border-radius: 7px; }
+}
+
 /* тюнинг */
 .tune { display: flex; flex-direction: column; gap: 12px; }
 .tune-row label { display: flex; justify-content: space-between; gap: 8px; font-size: 10.5px; color: var(--txt-mute); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .8px; }
