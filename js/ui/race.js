@@ -237,7 +237,8 @@ export class RaceView {
     // плашка соперника и трассы под полосой прогресса
     if (this.els.rival) {
       const track = opts.track?.name ?? '';
-      this.els.rival.querySelector('span').textContent = [track, opts.opponentName].filter(Boolean).join(' · ');
+      const pp = opts.opponentPP ? `PP ${opts.opponentPP}` : '';
+      this.els.rival.querySelector('span').textContent = [track, opts.opponentName, pp].filter(Boolean).join(' · ');
     }
     this.phase = 'launch';
     this.launchT = 0;          // обороты на старте: растут, пока держишь газ

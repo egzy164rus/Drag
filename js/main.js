@@ -369,6 +369,7 @@ function startStoryRace(index) {
       opponentDriver: { accuracy: ch.acc, earlyShift: 0.5 },
       distance: ch.distance,
       opponentName: rival.name,
+      opponentPP: carRating(oppSpec),
       track,
     });
   });
@@ -745,6 +746,7 @@ function startRace(mode, distance, trackId) {
       opponentDriver: opp.driver,
       distance,
       opponentName: opp.name,
+      opponentPP: carRating(opp.spec),
       track,
     });
   });
