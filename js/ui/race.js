@@ -842,6 +842,7 @@ export class RaceView {
         this.drawCar(ctx, rx, farBase, carH * 0.74, this.opts.opponentSpec, true, {
           spin: this.opponent.x * 2.2,
           spinAlpha: Math.min(0.26, (this.opponent.speedKmh ?? 0) / 320),
+          smear: Math.min(0.8, Math.max(0, ((this.opponent.speedKmh ?? 0) - 90) / 200)),
           bob: rivalBob,
         });
       }
@@ -918,6 +919,7 @@ export class RaceView {
       pitch: -pitch,
       spin: camX * 2.2,
       spinAlpha: Math.min(0.30, speedKmh / 280),
+      smear: Math.min(1, Math.max(0, (speedKmh - 90) / 170)),
       bob: 0,
     });
 
@@ -1279,13 +1281,14 @@ export class RaceView {
       ctx.fill();
     }
 
-    // ---- отражение в мокром асфальте (только у дальней машины — под ней есть полоса) ----
-    if (sprite && isFar) {
+    // ---- отражение в мокром асфальте: у обеих машин, у ближней слабее (низ кадра всё равно съедает приборка) ----
+    if (sprite) {
       const strips = 7;
       const sh = sprite.height / strips;
-      const dh = (h * 0.42) / strips;
+      const dh = (h * (isFar ? 0.42 : 0.3)) / strips;
+      const baseA = isFar ? 0.16 : 0.12;
       for (let i = 0; i < strips; i++) {
-        ctx.globalAlpha = 0.16 * (1 - i / strips);
+        ctx.globalAlpha = baseA * (1 - i / strips);
         ctx.save();
         ctx.translate(0, baseY + i * dh + dh);
         ctx.scale(1, -1);
@@ -1306,6 +1309,15 @@ export class RaceView {
     if (fx.bob) ctx.translate(0, fx.bob);
 
     if (sprite) {
+      // скоростной шлейф: две полупрозрачные копии позади кузова — кузов «плывёт» на скорости
+      const smear = fx.smear || 0;
+      if (smear > 0.05) {
+        for (const [off, a] of [[0.016, 0.2], [0.034, 0.1]]) {
+          ctx.globalAlpha = a * smear;
+          ctx.drawImage(sprite, x - w * off, y, w, h);
+        }
+        ctx.globalAlpha = 1;
+      }
       ctx.globalAlpha = isFar ? 0.94 : 1;
       ctx.drawImage(sprite, x, y, w, h);
       ctx.globalAlpha = 1;
