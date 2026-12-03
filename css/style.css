@@ -1432,3 +1432,16 @@ input, textarea, [contenteditable] {
 .menu-stats .mstat-k { font-size: 7.5px; letter-spacing: 1px; }
 .menu-stats .mstat-v { font-size: 12.5px; }
 .menu-stats .mstat:first-child .mstat-v { font-size: 12px; }
+
+/* машина-витрина на загрузочном экране: придаёт CSR-настроение, не мешает читать прогресс */
+.load-car {
+  position: absolute; right: -2%; bottom: -4%; width: min(52vw, 46%);
+  pointer-events: none; z-index: 1;
+  opacity: .44; filter: drop-shadow(0 26px 50px rgba(0, 0, 0, .65)) saturate(.92);
+  -webkit-mask-image: radial-gradient(120% 100% at 60% 55%, #000 45%, rgba(0, 0, 0, 0) 88%);
+  mask-image: radial-gradient(120% 100% at 60% 55%, #000 45%, rgba(0, 0, 0, 0) 88%);
+  animation: loadCarIn .9s ease-out both;
+}
+.load-car img { display: block; width: 100%; height: auto; }
+@keyframes loadCarIn { from { opacity: 0; transform: translateX(4%) scale(.98); } to { opacity: .44; transform: none; } }
+.load { position: relative; z-index: 2; }
